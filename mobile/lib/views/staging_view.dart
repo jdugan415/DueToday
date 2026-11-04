@@ -132,7 +132,11 @@ class _StagingViewState extends State<StagingView> {
                     'You can parse the syllabus again any time.'),
                 actions: [
                   TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Keep reviewing')),
-                  FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Discard')),
+                  FilledButton(
+                    style: destructiveButtonStyle(context),
+                    onPressed: () => Navigator.pop(context, true),
+                    child: const Text('Discard'),
+                  ),
                 ],
               ),
             ) ==
@@ -146,7 +150,8 @@ class _StagingViewState extends State<StagingView> {
     final pastCount = _pastCount;
     return Scaffold(
       appBar: AppBar(title: const Text('Review')),
-      body: ListView(
+      body: ContentWidth(
+        child: ListView(
         padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
         children: [
           _DetectedBanner(
@@ -185,7 +190,7 @@ class _StagingViewState extends State<StagingView> {
                   color: context.colors.urgent.withValues(alpha: 0.12),
                   borderRadius: AppRadius.cardAll,
                 ),
-                child: Icon(Icons.delete_outline_rounded, color: context.colors.urgent),
+                child: Icon(Icons.delete_outline_rounded, color: context.colors.urgentText),
               ),
               onDismissed: (_) => _discard(item),
               child: _StagingCard(
@@ -204,6 +209,7 @@ class _StagingViewState extends State<StagingView> {
               ),
             ),
         ],
+        ),
       ),
       bottomNavigationBar: _BottomDock(
         count: visible.length,
@@ -228,32 +234,16 @@ class _DetectedBanner extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: colors.accent.withValues(alpha: 0.18)),
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [theme.colorScheme.primaryContainer, colors.surface],
-        ),
+        color: colors.surface,
+        borderRadius: AppRadius.cardAll,
+        border: Border.all(color: colors.border),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.all(8),
-                decoration: BoxDecoration(color: colors.accent, borderRadius: BorderRadius.circular(12)),
-                child: Icon(Icons.auto_awesome_rounded, size: 18, color: theme.colorScheme.onPrimary),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Text(
-                  '$count ${count == 1 ? 'Assignment' : 'Assignments'} Detected',
-                  style: theme.textTheme.titleLarge,
-                ),
-              ),
-            ],
+          Text(
+            '$count ${count == 1 ? 'assignment' : 'assignments'} found',
+            style: theme.textTheme.titleLarge,
           ),
           const SizedBox(height: 6),
           Text(
@@ -296,7 +286,7 @@ class _WarningRow extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(Icons.info_outline_rounded, size: 16, color: colors.warning),
+          Icon(Icons.info_outline_rounded, size: 16, color: colors.warningText),
           const SizedBox(width: 8),
           Expanded(child: Text(text, style: Theme.of(context).textTheme.bodySmall)),
         ],
@@ -394,7 +384,7 @@ class _StagingCard extends StatelessWidget {
                     message: item.sourceLine ?? 'Please double-check this item',
                     child: Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 4),
-                      child: Icon(Icons.error_outline_rounded, size: 18, color: colors.warning),
+                      child: Icon(Icons.error_outline_rounded, size: 18, color: colors.warningText),
                     ),
                   ),
                 IconButton(
@@ -425,7 +415,7 @@ class _StagingCard extends StatelessWidget {
                   ),
                 PriorityBadge(priority: item.priority),
                 if (isPast && due != null)
-                  Text('PAST DUE', style: theme.textTheme.labelSmall?.copyWith(color: colors.urgent)),
+                  Text('Past due', style: theme.textTheme.labelMedium?.copyWith(color: colors.urgentText)),
               ],
             ),
             if (!deadlineReviewed && (item.needsReview || !item.timeSpecified)) ...[
@@ -436,12 +426,12 @@ class _StagingCard extends StatelessWidget {
                     : item.confidence < Assignment.reviewThreshold
                         ? 'Is this deadline correct? Check the date and year against your syllabus.'
                         : '${DateFormat('h:mm a').format(due)} assumed — please confirm or change the time.',
-                style: theme.textTheme.bodySmall?.copyWith(color: colors.warning),
+                style: theme.textTheme.bodySmall?.copyWith(color: colors.warningText),
               ),
               if (due != null && !item.timeSpecified && item.confidence < Assignment.reviewThreshold)
                 Text(
                   '${DateFormat('h:mm a').format(due)} is an assumed time.',
-                  style: theme.textTheme.bodySmall?.copyWith(color: colors.warning),
+                  style: theme.textTheme.bodySmall?.copyWith(color: colors.warningText),
                 ),
               if (item.sourceLine?.trim().isNotEmpty == true) ...[
                 const SizedBox(height: 6),
@@ -531,33 +521,30 @@ class _BottomDock extends StatelessWidget {
           ),
           child: SafeArea(
             top: false,
-            child: Padding(
+            child: Align(
+              heightFactor: 1,
+              child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: contentMaxWidth),
+              child: Padding(
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
               child: Row(
                 children: [
-                  OutlinedButton(onPressed: onDiscardAll, child: const Text('Discard All')),
+                  OutlinedButton(onPressed: onDiscardAll, child: const Text('Discard all')),
                   const SizedBox(width: 12),
                   Expanded(
                     child: FilledButton(
                       onPressed: onConfirm,
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Flexible(
-                            child: Text(
-                              'Confirm & Add All ($count)',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                          const SizedBox(width: 6),
-                          const Icon(Icons.arrow_forward_rounded, size: 18),
-                        ],
+                      child: Text(
+                        count == 1 ? 'Add 1 assignment' : 'Add $count assignments',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                       ),
                     ),
                   ),
                 ],
               ),
+            ),
+            ),
             ),
           ),
         ),

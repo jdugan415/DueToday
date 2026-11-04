@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 
 import '../models/assignment.dart';
 import '../state/assignment_store.dart';
+import '../theme/app_theme.dart';
 import '../widgets/assignment_card.dart';
 
 /// Full editor for a saved assignment. Opened from a dashboard card with a
@@ -103,7 +104,9 @@ class _EditAssignmentViewState extends State<EditAssignmentView> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colorIndex = context.select<AssignmentStore, int>(
-      (s) => s.courseFor(widget.assignment.courseCode)?.colorIndex ?? 0,
+      (s) =>
+          s.courseFor(widget.assignment.courseCode)?.colorIndex ??
+          courseColorIndexFor(widget.assignment.courseCode),
     );
     final due = _dueAt;
     final preview = widget.assignment.copyWith(dueAt: due, clearDueAt: due == null, timeSpecified: _timeSpecified);
@@ -119,7 +122,8 @@ class _EditAssignmentViewState extends State<EditAssignmentView> {
           ),
         ],
       ),
-      body: ListView(
+      body: ContentWidth(
+        child: ListView(
         padding: const EdgeInsets.all(16),
         children: [
           Row(
@@ -193,6 +197,7 @@ class _EditAssignmentViewState extends State<EditAssignmentView> {
             Text(widget.assignment.sourceLine!, style: theme.textTheme.bodySmall),
           ],
         ],
+        ),
       ),
     );
   }

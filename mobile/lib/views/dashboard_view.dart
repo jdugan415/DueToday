@@ -16,7 +16,10 @@ import '../widgets/course_sheet.dart';
 import '../widgets/share_dialog.dart';
 import 'paste_view.dart';
 
-/// Home screen: a hero header with today's counts, course filters, and
+/// Overflow-menu entries in the dashboard app bar.
+enum _MenuAction { importCode, share, exportMarkdown, exportCsv }
+
+/// Home screen: today's day and a one-line status, course filters, and
 /// assignments grouped by urgency under sticky section headers.
 class DashboardView extends StatefulWidget {
   const DashboardView({super.key});
@@ -42,22 +45,13 @@ class _DashboardViewState extends State<DashboardView> {
     final visible = filter == null ? store.assignments : store.assignmentsFor(filter);
     final now = store.now();
     final buckets = DashboardBuckets.from(visible, now);
-    final hasOpenWork = visible.any((a) => !a.completed);
+    final firstRun = store.assignments.isEmpty;
+    final nothingHere = visible.isEmpty;
 
     return Scaffold(
       appBar: AppBar(
         toolbarHeight: 52,
         actions: [
-          IconButton(
-            tooltip: 'Import class code',
-            icon: const Icon(Icons.group_add_outlined),
-            onPressed: () => ShareDialog.showImport(context),
-          ),
-          IconButton(
-            tooltip: 'Share a course',
-            icon: const Icon(Icons.ios_share_rounded),
-            onPressed: courses.isEmpty ? null : () => _share(context, courses, filter),
-          ),
           IconButton(
             tooltip: 'Add all to calendar',
             icon: const Icon(Icons.edit_calendar_outlined),
@@ -65,18 +59,44 @@ class _DashboardViewState extends State<DashboardView> {
                 ? () => _addAllToCalendar(context, store, visible, filter == null ? null : store.courseFor(filter))
                 : null,
           ),
-          PopupMenuButton<ExportFormat>(
-            tooltip: 'Export',
-            icon: const Icon(Icons.file_download_outlined),
-            enabled: visible.isNotEmpty,
-            onSelected: (format) => _export(context, format, courses, visible),
+          PopupMenuButton<_MenuAction>(
+            tooltip: 'More',
+            icon: const Icon(Icons.more_vert_rounded),
+            onSelected: (action) => switch (action) {
+              _MenuAction.importCode => ShareDialog.showImport(context),
+              _MenuAction.share => _share(context, courses, filter),
+              _MenuAction.exportMarkdown => _export(context, ExportFormat.markdown, courses, visible),
+              _MenuAction.exportCsv => _export(context, ExportFormat.notionCsv, courses, visible),
+            },
             itemBuilder: (context) => [
-              for (final format in ExportFormat.values)
+              const PopupMenuItem(
+                value: _MenuAction.importCode,
+                child: ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: Icon(Icons.group_add_outlined),
+                  title: Text('Import class code'),
+                ),
+              ),
+              PopupMenuItem(
+                value: _MenuAction.share,
+                enabled: courses.isNotEmpty,
+                child: const ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: Icon(Icons.share_outlined),
+                  title: Text('Share a course'),
+                ),
+              ),
+              const PopupMenuDivider(),
+              for (final (action, format, icon) in [
+                (_MenuAction.exportMarkdown, ExportFormat.markdown, Icons.notes_rounded),
+                (_MenuAction.exportCsv, ExportFormat.notionCsv, Icons.table_chart_outlined),
+              ])
                 PopupMenuItem(
-                  value: format,
+                  value: action,
+                  enabled: visible.isNotEmpty,
                   child: ListTile(
                     contentPadding: EdgeInsets.zero,
-                    leading: Icon(format == ExportFormat.markdown ? Icons.notes_rounded : Icons.table_chart_outlined),
+                    leading: Icon(icon),
                     title: Text('Export as ${format.label}'),
                     subtitle: Text(filter ?? 'All courses'),
                   ),
@@ -86,48 +106,55 @@ class _DashboardViewState extends State<DashboardView> {
           const SizedBox(width: 4),
         ],
       ),
-      body: AnimatedSwitcher(
-        duration: _fade,
-        child: CustomScrollView(
-          key: ValueKey('${filter ?? '*all*'}|${store.assignments.isEmpty}'),
-          slivers: [
-            SliverToBoxAdapter(
-              child: _HeroHeader(
-                now: now,
-                overdue: buckets.overdue.length,
-                dueToday: buckets.dueToday.length,
-                thisWeek: buckets.thisWeek.length,
-              ),
-            ),
-            if (courses.isNotEmpty)
+      body: ContentWidth(
+        child: AnimatedSwitcher(
+          duration: _fade,
+          child: CustomScrollView(
+            key: ValueKey('${filter ?? '*all*'}|$firstRun'),
+            slivers: [
               SliverToBoxAdapter(
-                child: _CourseFilterBar(
-                  courses: courses,
-                  selected: filter,
-                  onSelected: (code) => setState(() => _filter = code),
+                child: _TodayHeader(
+                  now: now,
+                  overdue: buckets.overdue.length,
+                  dueToday: buckets.dueToday.length,
+                  thisWeek: buckets.thisWeek.length,
                 ),
               ),
-            if (store.assignments.isEmpty || !hasOpenWork && buckets.completed.isEmpty)
-              SliverFillRemaining(hasScrollBody: false, child: _CaughtUp(onAdd: _openPaste))
-            else ...[
-              ..._section(context, 'Overdue', colors.urgent, buckets.overdue),
-              ..._section(context, 'Due Today', const Color(0xFFFB7185), buckets.dueToday, showWhenEmpty: true),
-              ..._section(context, 'This Week', colors.warning, buckets.thisWeek, showWhenEmpty: true),
-              ..._section(context, 'Later', colors.textSecondary.withValues(alpha: 0.45), buckets.later),
-              ..._section(context, 'No Date', colors.border, buckets.unscheduled),
-              if (buckets.completed.isNotEmpty) SliverToBoxAdapter(child: _CompletedGroup(items: buckets.completed)),
-              if (visible.isNotEmpty) const SliverToBoxAdapter(child: _SwipeHint()),
-              const SliverToBoxAdapter(child: SizedBox(height: 120)),
+              if (courses.isNotEmpty)
+                SliverToBoxAdapter(
+                  child: _CourseFilterBar(
+                    courses: courses,
+                    selected: filter,
+                    onSelected: (code) => setState(() => _filter = code),
+                  ),
+                ),
+              if (firstRun)
+                SliverFillRemaining(hasScrollBody: false, child: _FirstRun(onAdd: _openPaste))
+              else if (nothingHere)
+                const SliverFillRemaining(hasScrollBody: false, child: _CaughtUp())
+              else ...[
+                ..._section(context, 'Overdue', colors.urgent, buckets.overdue),
+                ..._section(context, 'Due today', colors.today, buckets.dueToday, showWhenEmpty: true),
+                ..._section(context, 'This week', colors.warning, buckets.thisWeek),
+                ..._section(context, 'Later', colors.textSecondary.withValues(alpha: 0.45), buckets.later),
+                ..._section(context, 'No date', colors.border, buckets.unscheduled),
+                if (buckets.completed.isNotEmpty) SliverToBoxAdapter(child: _CompletedGroup(items: buckets.completed)),
+                if (store.showSwipeHint) const SliverToBoxAdapter(child: _SwipeHint()),
+                const SliverToBoxAdapter(child: SizedBox(height: 120)),
+              ],
             ],
-          ],
+          ),
         ),
       ),
       floatingActionButtonLocation: FloatingActionButtonLocation.centerFloat,
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: _openPaste,
-        icon: const Icon(Icons.auto_awesome_rounded),
-        label: const Text('Parse Syllabus'),
-      ),
+      // The first-run screen has its own Add syllabus button.
+      floatingActionButton: firstRun
+          ? null
+          : FloatingActionButton.extended(
+              onPressed: _openPaste,
+              icon: const Icon(Icons.add_rounded),
+              label: const Text('Add syllabus'),
+            ),
     );
   }
 
@@ -222,41 +249,17 @@ class _DashboardViewState extends State<DashboardView> {
   }
 
   Future<void> _share(BuildContext context, List<Course> courses, String? filter) async {
-    final preselected = filter == null ? null : courses.firstWhere((c) => c.code == filter);
-    final course = preselected ??
-        (courses.length == 1
-            ? courses.first
-            : await showModalBottomSheet<Course>(
-                context: context,
-                builder: (context) => SafeArea(
-                  child: ListView(
-                    shrinkWrap: true,
-                    padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
-                    children: [
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
-                        child: Text('Share which course?', style: Theme.of(context).textTheme.titleLarge),
-                      ),
-                      for (final c in courses)
-                        ListTile(
-                          leading: CoursePill(code: c.code, colorIndex: c.colorIndex),
-                          title: Text(c.name ?? ''),
-                          trailing: c.shareCode == null
-                              ? const Icon(Icons.chevron_right_rounded)
-                              : Text(c.shareCode!, style: const TextStyle(fontFamily: 'monospace')),
-                          onTap: () => Navigator.pop(context, c),
-                        ),
-                    ],
-                  ),
-                ),
-              ));
+    final course = filter != null
+        ? courses.firstWhere((c) => c.code == filter)
+        : await pickCourse(context, courses, title: 'Share which course?');
     if (course == null || !context.mounted) return;
     await ShareDialog.showExport(context, course);
   }
 }
 
-class _HeroHeader extends StatelessWidget {
-  const _HeroHeader({required this.now, required this.overdue, required this.dueToday, required this.thisWeek});
+/// The day, large, with one plain sentence of what's due under it.
+class _TodayHeader extends StatelessWidget {
+  const _TodayHeader({required this.now, required this.overdue, required this.dueToday, required this.thisWeek});
 
   final DateTime now;
   final int overdue;
@@ -265,60 +268,37 @@ class _HeroHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final text = Theme.of(context).textTheme;
     final colors = context.colors;
+    final status = [
+      if (dueToday > 0) '$dueToday due today' else if (overdue > 0) 'nothing due today' else 'Nothing due today',
+      if (thisWeek > 0) '$thisWeek more this week',
+    ].join(', ');
+
     return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 0, 20, 14),
+      padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            DateFormat('EEEE, MMM d').format(now).toUpperCase(),
-            style: theme.textTheme.labelMedium?.copyWith(color: colors.textSecondary, letterSpacing: 1.4),
+            DateFormat('EEEE').format(now),
+            style: text.displaySmall?.copyWith(fontSize: 44, letterSpacing: -1.6, height: 1.05),
           ),
-          const SizedBox(height: 4),
-          Text('My Deadlines', style: theme.textTheme.displaySmall),
-          const SizedBox(height: 14),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              if (overdue > 0) _SummaryPill(count: overdue, label: 'Overdue', color: colors.urgent),
-              _SummaryPill(count: dueToday, label: 'Due Today', color: const Color(0xFFFB7185)),
-              _SummaryPill(count: thisWeek, label: 'This Week', color: colors.warning),
-            ],
+          const SizedBox(height: 2),
+          Text(DateFormat('MMMM d').format(now), style: text.titleMedium?.copyWith(color: colors.textSecondary)),
+          const SizedBox(height: 12),
+          Text.rich(
+            TextSpan(children: [
+              if (overdue > 0)
+                TextSpan(
+                  text: '$overdue overdue, ',
+                  style: TextStyle(color: colors.urgentText, fontWeight: FontWeight.w700),
+                ),
+              TextSpan(text: '$status.'),
+            ]),
+            style: text.bodyLarge,
           ),
         ],
-      ),
-    );
-  }
-}
-
-class _SummaryPill extends StatelessWidget {
-  const _SummaryPill({required this.count, required this.label, required this.color});
-
-  final int count;
-  final String label;
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.colors;
-    final active = count > 0;
-    final fg = active ? Color.lerp(color, colors.textPrimary, 0.25)! : colors.textSecondary;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-      decoration: BoxDecoration(
-        color: active ? color.withValues(alpha: 0.12) : colors.surface,
-        borderRadius: BorderRadius.circular(999),
-        border: Border.all(color: active ? color.withValues(alpha: 0.25) : colors.border),
-      ),
-      child: Text.rich(
-        TextSpan(children: [
-          TextSpan(text: '$count ', style: const TextStyle(fontWeight: FontWeight.w800)),
-          TextSpan(text: label),
-        ]),
-        style: Theme.of(context).textTheme.labelMedium?.copyWith(color: fg),
       ),
     );
   }
@@ -359,6 +339,14 @@ class _CourseFilterBar extends StatelessWidget {
   final String? selected;
   final ValueChanged<String?> onSelected;
 
+  Future<void> _edit(BuildContext context) async {
+    final course = selected != null
+        ? courses.firstWhere((c) => c.code == selected)
+        : await pickCourse(context, courses, title: 'Edit which course?');
+    if (course == null || !context.mounted) return;
+    await showCourseSheet(context, course);
+  }
+
   @override
   Widget build(BuildContext context) {
     return SingleChildScrollView(
@@ -386,12 +374,9 @@ class _CourseFilterBar extends StatelessWidget {
           ],
           const SizedBox(width: 4),
           IconButton(
-            tooltip: 'Edit course',
+            tooltip: selected == null ? 'Edit a course' : 'Edit $selected',
             icon: const Icon(Icons.tune_rounded, size: 20),
-            onPressed: () => showCourseSheet(
-              context,
-              courses.firstWhere((c) => c.code == selected, orElse: () => courses.first),
-            ),
+            onPressed: () => _edit(context),
           ),
         ],
       ),
@@ -399,11 +384,54 @@ class _CourseFilterBar extends StatelessWidget {
   }
 }
 
-/// Whole-dashboard empty state.
-class _CaughtUp extends StatelessWidget {
-  const _CaughtUp({required this.onAdd});
+/// Shown before any syllabus has been added.
+class _FirstRun extends StatelessWidget {
+  const _FirstRun({required this.onAdd});
 
   final VoidCallback onAdd;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = context.colors;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(32, 24, 32, 96),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Container(
+            width: 88,
+            height: 88,
+            decoration: BoxDecoration(color: theme.colorScheme.primaryContainer, shape: BoxShape.circle),
+            child: Icon(Icons.event_note_rounded, size: 38, color: colors.accent),
+          ),
+          const SizedBox(height: 20),
+          Text('Add your first syllabus', style: theme.textTheme.headlineSmall, textAlign: TextAlign.center),
+          const SizedBox(height: 8),
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 320),
+            child: Text(
+              'Paste the course schedule or upload the PDF. DueToday finds every due date '
+              'and sorts them by what\'s due first.',
+              style: theme.textTheme.bodyMedium?.copyWith(color: colors.textSecondary, height: 1.45),
+              textAlign: TextAlign.center,
+            ),
+          ),
+          const SizedBox(height: 24),
+          FilledButton.icon(
+            onPressed: onAdd,
+            icon: const Icon(Icons.add_rounded),
+            label: const Text('Add syllabus'),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The selected course has nothing in it.
+class _CaughtUp extends StatelessWidget {
+  const _CaughtUp();
 
   @override
   Widget build(BuildContext context) {
@@ -414,29 +442,14 @@ class _CaughtUp extends StatelessWidget {
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Container(
-            width: 88,
-            height: 88,
-            decoration: BoxDecoration(
-              color: theme.colorScheme.primaryContainer,
-              shape: BoxShape.circle,
-              border: Border.all(color: colors.accent.withValues(alpha: 0.15), width: 8),
-            ),
-            child: Icon(Icons.task_alt_rounded, size: 38, color: colors.accent),
-          ),
-          const SizedBox(height: 20),
-          Text('All caught up!', style: theme.textTheme.headlineSmall, textAlign: TextAlign.center),
+          Icon(Icons.task_alt_rounded, size: 40, color: colors.success),
+          const SizedBox(height: 16),
+          Text('All caught up', style: theme.textTheme.headlineSmall, textAlign: TextAlign.center),
           const SizedBox(height: 6),
           Text(
-            'No upcoming deadlines on your radar',
+            'Nothing left in this course.',
             style: theme.textTheme.bodyMedium?.copyWith(color: colors.textSecondary),
             textAlign: TextAlign.center,
-          ),
-          const SizedBox(height: 20),
-          FilledButton.icon(
-            onPressed: onAdd,
-            icon: const Icon(Icons.add_rounded),
-            label: const Text('Add Course'),
           ),
         ],
       ),
@@ -463,7 +476,7 @@ class _SectionCaughtUp extends StatelessWidget {
           children: [
             Icon(Icons.check_circle_outline_rounded, size: 18, color: colors.success),
             const SizedBox(width: 10),
-            Text('All caught up', style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: colors.textSecondary)),
+            Text('Nothing due today', style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: colors.textSecondary)),
           ],
         ),
       ),
@@ -492,6 +505,7 @@ class _CompletedGroup extends StatelessWidget {
   }
 }
 
+/// Shown until the user swipes a card for the first time.
 class _SwipeHint extends StatelessWidget {
   const _SwipeHint();
 
@@ -501,7 +515,7 @@ class _SwipeHint extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 20, 16, 0),
       child: Text(
-        'Swipe right to complete · left to delete · tap to edit',
+        'Tip: swipe a card right to complete it or left to delete it.',
         textAlign: TextAlign.center,
         style: theme.textTheme.bodySmall,
       ),

@@ -25,6 +25,11 @@ class AppColors extends ThemeExtension<AppColors> {
     required this.urgent,
     required this.warning,
     required this.success,
+    required this.today,
+    required this.urgentText,
+    required this.warningText,
+    required this.successText,
+    required this.todayText,
   });
 
   final Color background;
@@ -46,6 +51,17 @@ class AppColors extends ThemeExtension<AppColors> {
   final Color warning;
   final Color success;
 
+  /// Due later today: the Due today section and the card accent strip.
+  final Color today;
+
+  /// Text-safe versions of the status colors. The bright ones above are for
+  /// dots, strips, and tints; in light mode they fall below 4.5:1 as small
+  /// text, so labels use these instead.
+  final Color urgentText;
+  final Color warningText;
+  final Color successText;
+  final Color todayText;
+
   static const light = AppColors(
     background: Color(0xFFF8FAFC),
     surface: Color(0xFFFFFFFF),
@@ -57,6 +73,11 @@ class AppColors extends ThemeExtension<AppColors> {
     urgent: Color(0xFFEF4444),
     warning: Color(0xFFF59E0B),
     success: Color(0xFF10B981),
+    today: Color(0xFFFB7185),
+    urgentText: Color(0xFFDC2626),
+    warningText: Color(0xFFB45309),
+    successText: Color(0xFF047857),
+    todayText: Color(0xFFBE123C),
   );
 
   static const dark = AppColors(
@@ -71,6 +92,12 @@ class AppColors extends ThemeExtension<AppColors> {
     urgent: Color(0xFFF87171),
     warning: Color(0xFFFBBF24),
     success: Color(0xFF34D399),
+    today: Color(0xFFFB7185),
+    // Already 6:1 or better on the dark surface, so text reuses them.
+    urgentText: Color(0xFFF87171),
+    warningText: Color(0xFFFBBF24),
+    successText: Color(0xFF34D399),
+    todayText: Color(0xFFFDA4AF),
   );
 
   @override
@@ -85,6 +112,11 @@ class AppColors extends ThemeExtension<AppColors> {
     Color? urgent,
     Color? warning,
     Color? success,
+    Color? today,
+    Color? urgentText,
+    Color? warningText,
+    Color? successText,
+    Color? todayText,
   }) {
     return AppColors(
       background: background ?? this.background,
@@ -97,6 +129,11 @@ class AppColors extends ThemeExtension<AppColors> {
       urgent: urgent ?? this.urgent,
       warning: warning ?? this.warning,
       success: success ?? this.success,
+      today: today ?? this.today,
+      urgentText: urgentText ?? this.urgentText,
+      warningText: warningText ?? this.warningText,
+      successText: successText ?? this.successText,
+      todayText: todayText ?? this.todayText,
     );
   }
 
@@ -114,6 +151,11 @@ class AppColors extends ThemeExtension<AppColors> {
       urgent: Color.lerp(urgent, other.urgent, t)!,
       warning: Color.lerp(warning, other.warning, t)!,
       success: Color.lerp(success, other.success, t)!,
+      today: Color.lerp(today, other.today, t)!,
+      urgentText: Color.lerp(urgentText, other.urgentText, t)!,
+      warningText: Color.lerp(warningText, other.warningText, t)!,
+      successText: Color.lerp(successText, other.successText, t)!,
+      todayText: Color.lerp(todayText, other.todayText, t)!,
     );
   }
 }
@@ -136,6 +178,35 @@ class AppRadius {
   static const double sheet = 24;
   static const double field = 12;
   static const BorderRadius cardAll = BorderRadius.all(Radius.circular(card));
+}
+
+/// Widest a screen's content column gets, so cards and forms don't stretch
+/// edge to edge on tablets, foldables, or a phone in landscape.
+const double contentMaxWidth = 640;
+
+/// Centers [child] in a column at most [contentMaxWidth] wide.
+class ContentWidth extends StatelessWidget {
+  const ContentWidth({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Align(
+        alignment: Alignment.topCenter,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: contentMaxWidth),
+          child: child,
+        ),
+      );
+}
+
+/// Red fill for FilledButtons that delete or discard something.
+ButtonStyle destructiveButtonStyle(BuildContext context) {
+  final dark = Theme.of(context).brightness == Brightness.dark;
+  return FilledButton.styleFrom(
+    backgroundColor: context.colors.urgentText,
+    foregroundColor: dark ? const Color(0xFF0B1020) : Colors.white,
+  );
 }
 
 /// Hairline card border: crisp 1px outline at half strength, no shadow.
@@ -183,8 +254,8 @@ int courseColorIndexFor(String courseCode) {
 ({Color background, Color foreground, String label}) priorityStyle(Priority priority, BuildContext context) {
   final c = context.colors;
   return switch (priority) {
-    Priority.high => (background: c.urgent.withValues(alpha: 0.12), foreground: c.urgent, label: 'High'),
-    Priority.medium => (background: c.warning.withValues(alpha: 0.14), foreground: c.warning, label: 'Medium'),
+    Priority.high => (background: c.urgent.withValues(alpha: 0.12), foreground: c.urgentText, label: 'High'),
+    Priority.medium => (background: c.warning.withValues(alpha: 0.14), foreground: c.warningText, label: 'Medium'),
     Priority.low => (background: c.fieldFill, foreground: c.textSecondary, label: 'Low'),
   };
 }

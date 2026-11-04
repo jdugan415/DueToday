@@ -1,10 +1,12 @@
 import 'package:file_picker/file_picker.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../services/api_service.dart';
 import '../state/assignment_store.dart';
+import '../theme/app_theme.dart';
 import 'staging_view.dart';
 
 const String sampleSchedule = '''CSC 4330 - Software Systems Development
@@ -135,11 +137,13 @@ class _PasteViewState extends State<PasteView> {
             icon: const Icon(Icons.content_paste),
             onPressed: _loading ? null : _pasteFromClipboard,
           ),
-          IconButton(
-            tooltip: 'Load sample schedule',
-            icon: const Icon(Icons.auto_awesome_outlined),
-            onPressed: _loading ? null : () => _textController.text = sampleSchedule,
-          ),
+          // Demo content for development builds only.
+          if (kDebugMode)
+            IconButton(
+              tooltip: 'Load sample schedule',
+              icon: const Icon(Icons.science_outlined),
+              onPressed: _loading ? null : () => _textController.text = sampleSchedule,
+            ),
         ],
         bottom: PreferredSize(
           preferredSize: const Size.fromHeight(4),
@@ -147,7 +151,8 @@ class _PasteViewState extends State<PasteView> {
         ),
       ),
       body: SafeArea(
-        child: Padding(
+        child: ContentWidth(
+          child: Padding(
           padding: const EdgeInsets.all(16),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -180,13 +185,13 @@ class _PasteViewState extends State<PasteView> {
                 ),
               ),
               const SizedBox(height: 12),
-              FilledButton.icon(
+              FilledButton(
                 onPressed: _loading ? null : _parseText,
-                icon: const Icon(Icons.auto_fix_high),
-                label: const Text('Parse Schedule'),
+                child: const Text('Find assignments'),
               ),
             ],
           ),
+        ),
         ),
       ),
     );
@@ -199,11 +204,10 @@ class _PdfUploadCard extends StatelessWidget {
   final String? busy;
   final VoidCallback? onChoose;
 
-  static const Color _rose = Color(0xFFE11D48);
-
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final colors = context.colors;
     return Card(
       margin: EdgeInsets.zero,
       elevation: 0,
@@ -219,10 +223,10 @@ class _PdfUploadCard extends StatelessWidget {
             Container(
               padding: const EdgeInsets.all(10),
               decoration: BoxDecoration(
-                color: _rose.withValues(alpha: 0.12),
+                color: theme.colorScheme.primaryContainer,
                 borderRadius: BorderRadius.circular(12),
               ),
-              child: const Icon(Icons.picture_as_pdf_rounded, color: _rose, size: 28),
+              child: Icon(Icons.picture_as_pdf_rounded, color: colors.accent, size: 28),
             ),
             const SizedBox(width: 12),
             Expanded(
@@ -241,7 +245,7 @@ class _PdfUploadCard extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 8),
-            FilledButton.tonal(onPressed: onChoose, child: const Text('Choose File')),
+            FilledButton.tonal(onPressed: onChoose, child: const Text('Choose file')),
           ],
         ),
       ),
