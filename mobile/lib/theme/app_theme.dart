@@ -4,12 +4,16 @@ import 'package:flutter/services.dart';
 
 import '../models/assignment.dart';
 
-/// DueToday design system: slate neutrals, an iris accent, hairline borders
-/// instead of drop shadows, 16px card radii, and Plus Jakarta Sans.
+/// DueToday design system: a paper planner. Black ink on near-white paper,
+/// each course a solid pastel tile, flat surfaces with no shadows, and two
+/// bundled typefaces: Big Shoulders Display for headings (the planner's
+/// printed headers) and Instrument Sans for everything else.
 ///
-/// The font is bundled (pubspec.yaml `fonts:`), so it renders offline, every
-/// FontWeight maps to a real font file, and nothing is fetched at runtime.
-const String fontFamily = 'PlusJakartaSans';
+/// Both fonts are bundled (pubspec.yaml `fonts:`), so they render offline,
+/// every FontWeight maps to a real font file, and nothing is fetched at
+/// runtime.
+const String fontFamily = 'InstrumentSans';
+const String displayFontFamily = 'BigShouldersDisplay';
 
 /// Semantic colors not covered by [ColorScheme]. Read with `context.colors`.
 @immutable
@@ -21,7 +25,8 @@ class AppColors extends ThemeExtension<AppColors> {
     required this.fieldFill,
     required this.textPrimary,
     required this.textSecondary,
-    required this.accent,
+    required this.ink,
+    required this.onInk,
     required this.urgent,
     required this.warning,
     required this.success,
@@ -32,17 +37,24 @@ class AppColors extends ThemeExtension<AppColors> {
     required this.todayText,
   });
 
+  /// The page.
   final Color background;
+
+  /// Sheets, dialogs, and menus that sit above the page.
   final Color surface;
 
-  /// 1px hairlines on cards, sheets, and dividers.
+  /// 1px rules between rows and around quiet controls.
   final Color border;
 
-  /// Soft fill behind text fields and quiet tonal controls.
+  /// Soft fill behind text fields, unselected day chips, and tonal controls.
   final Color fieldFill;
   final Color textPrimary;
   final Color textSecondary;
-  final Color accent;
+
+  /// The one strong color: primary buttons, selected chips, the FAB.
+  /// Black on paper, white in dark mode.
+  final Color ink;
+  final Color onInk;
 
   /// Overdue / due within 24 hours.
   final Color urgent;
@@ -51,53 +63,52 @@ class AppColors extends ThemeExtension<AppColors> {
   final Color warning;
   final Color success;
 
-  /// Due later today: the Due today section and the card accent strip.
+  /// Due later today.
   final Color today;
 
-  /// Text-safe versions of the status colors. The bright ones above are for
-  /// dots, strips, and tints; in light mode they fall below 4.5:1 as small
-  /// text, so labels use these instead.
+  /// Text-safe versions of the status colors (4.5:1 or better on the page and
+  /// on every course tile). The plain ones above are for dots and fills.
   final Color urgentText;
   final Color warningText;
   final Color successText;
   final Color todayText;
 
   static const light = AppColors(
-    background: Color(0xFFF8FAFC),
+    background: Color(0xFFFBFBF9),
     surface: Color(0xFFFFFFFF),
-    border: Color(0xFFE2E8F0),
-    fieldFill: Color(0xFFF1F5F9),
-    textPrimary: Color(0xFF0F172A),
-    textSecondary: Color(0xFF64748B),
-    accent: Color(0xFF4F46E5),
-    urgent: Color(0xFFEF4444),
-    warning: Color(0xFFF59E0B),
-    success: Color(0xFF10B981),
-    today: Color(0xFFFB7185),
-    urgentText: Color(0xFFDC2626),
-    warningText: Color(0xFFB45309),
-    successText: Color(0xFF047857),
-    todayText: Color(0xFFBE123C),
+    border: Color(0xFFE4E4E0),
+    fieldFill: Color(0xFFF0F0EC),
+    textPrimary: Color(0xFF000000),
+    textSecondary: Color(0xFF5C5C57),
+    ink: Color(0xFF000000),
+    onInk: Color(0xFFFFFFFF),
+    urgent: Color(0xFFD62B1F),
+    warning: Color(0xFFE8A100),
+    success: Color(0xFF1F8A4C),
+    today: Color(0xFFFF6A3D),
+    urgentText: Color(0xFFB3241A),
+    warningText: Color(0xFF7A5000),
+    successText: Color(0xFF136B39),
+    todayText: Color(0xFF9E3412),
   );
 
   static const dark = AppColors(
-    background: Color(0xFF090D16),
-    surface: Color(0xFF131B2E),
-    border: Color(0xFF1E293B),
-    fieldFill: Color(0xFF1E293B),
-    textPrimary: Color(0xFFF8FAFC),
-    textSecondary: Color(0xFF94A3B8),
-    accent: Color(0xFF818CF8),
-    // Lighter tints keep contrast on the near-black background.
-    urgent: Color(0xFFF87171),
-    warning: Color(0xFFFBBF24),
-    success: Color(0xFF34D399),
-    today: Color(0xFFFB7185),
-    // Already 6:1 or better on the dark surface, so text reuses them.
-    urgentText: Color(0xFFF87171),
-    warningText: Color(0xFFFBBF24),
-    successText: Color(0xFF34D399),
-    todayText: Color(0xFFFDA4AF),
+    background: Color(0xFF000000),
+    surface: Color(0xFF181817),
+    border: Color(0xFF2C2C2A),
+    fieldFill: Color(0xFF1F1F1D),
+    textPrimary: Color(0xFFFFFFFF),
+    textSecondary: Color(0xFFA3A39C),
+    ink: Color(0xFFFFFFFF),
+    onInk: Color(0xFF000000),
+    urgent: Color(0xFFFF6B5E),
+    warning: Color(0xFFFFC845),
+    success: Color(0xFF5FD08A),
+    today: Color(0xFFFF8A65),
+    urgentText: Color(0xFFFF8A80),
+    warningText: Color(0xFFFFD36B),
+    successText: Color(0xFF7FDDA2),
+    todayText: Color(0xFFFFA284),
   );
 
   @override
@@ -108,7 +119,8 @@ class AppColors extends ThemeExtension<AppColors> {
     Color? fieldFill,
     Color? textPrimary,
     Color? textSecondary,
-    Color? accent,
+    Color? ink,
+    Color? onInk,
     Color? urgent,
     Color? warning,
     Color? success,
@@ -125,7 +137,8 @@ class AppColors extends ThemeExtension<AppColors> {
       fieldFill: fieldFill ?? this.fieldFill,
       textPrimary: textPrimary ?? this.textPrimary,
       textSecondary: textSecondary ?? this.textSecondary,
-      accent: accent ?? this.accent,
+      ink: ink ?? this.ink,
+      onInk: onInk ?? this.onInk,
       urgent: urgent ?? this.urgent,
       warning: warning ?? this.warning,
       success: success ?? this.success,
@@ -147,7 +160,8 @@ class AppColors extends ThemeExtension<AppColors> {
       fieldFill: Color.lerp(fieldFill, other.fieldFill, t)!,
       textPrimary: Color.lerp(textPrimary, other.textPrimary, t)!,
       textSecondary: Color.lerp(textSecondary, other.textSecondary, t)!,
-      accent: Color.lerp(accent, other.accent, t)!,
+      ink: Color.lerp(ink, other.ink, t)!,
+      onInk: Color.lerp(onInk, other.onInk, t)!,
       urgent: Color.lerp(urgent, other.urgent, t)!,
       warning: Color.lerp(warning, other.warning, t)!,
       success: Color.lerp(success, other.success, t)!,
@@ -165,8 +179,7 @@ extension AppThemeContext on BuildContext {
   /// without [AppColors] (tests, embedded previews).
   AppColors get colors {
     final theme = Theme.of(this);
-    return theme.extension<AppColors>() ??
-        (theme.brightness == Brightness.dark ? AppColors.dark : AppColors.light);
+    return theme.extension<AppColors>() ?? (theme.brightness == Brightness.dark ? AppColors.dark : AppColors.light);
   }
 }
 
@@ -174,13 +187,13 @@ extension AppThemeContext on BuildContext {
 class AppRadius {
   AppRadius._();
 
-  static const double card = 16;
-  static const double sheet = 24;
-  static const double field = 12;
+  static const double card = 22;
+  static const double sheet = 28;
+  static const double field = 14;
   static const BorderRadius cardAll = BorderRadius.all(Radius.circular(card));
 }
 
-/// Widest a screen's content column gets, so cards and forms don't stretch
+/// Widest a screen's content column gets, so tiles and forms don't stretch
 /// edge to edge on tablets, foldables, or a phone in landscape.
 const double contentMaxWidth = 640;
 
@@ -202,34 +215,55 @@ class ContentWidth extends StatelessWidget {
 
 /// Red fill for FilledButtons that delete or discard something.
 ButtonStyle destructiveButtonStyle(BuildContext context) {
-  final dark = Theme.of(context).brightness == Brightness.dark;
-  return FilledButton.styleFrom(
-    backgroundColor: context.colors.urgentText,
-    foregroundColor: dark ? const Color(0xFF0B1020) : Colors.white,
-  );
+  final c = context.colors;
+  return FilledButton.styleFrom(backgroundColor: c.urgentText, foregroundColor: c.onInk);
 }
-
-/// Hairline card border: crisp 1px outline at half strength, no shadow.
-BorderSide hairline(BuildContext context) =>
-    BorderSide(color: Theme.of(context).colorScheme.outlineVariant.withValues(alpha: 0.5));
 
 // ---------------------------------------------------------------------------
 // Course colors
 // ---------------------------------------------------------------------------
 
-/// Course badge hues; pills render them as low-saturation tints.
+/// Course tile fills: pastel paper, read with black ink. The order is the
+/// stored `Course.colorIndex`, so slots keep their meaning across releases.
 const List<Color> courseColors = [
-  Color(0xFF6366F1), // indigo
-  Color(0xFF14B8A6), // teal
-  Color(0xFFF43F5E), // rose
-  Color(0xFFF59E0B), // amber
-  Color(0xFF8B5CF6), // violet
-  Color(0xFF10B981), // emerald
-  Color(0xFF0EA5E9), // sky
-  Color(0xFFF97316), // orange
+  Color(0xFFCFE3FF), // blue
+  Color(0xFFBFEBD3), // mint
+  Color(0xFFFFD3EC), // pink
+  Color(0xFFFFE9A8), // butter
+  Color(0xFFC6EEF2), // sky
+  Color(0xFFE2F2B5), // lime
+  Color(0xFFFFD9C7), // peach
+  Color(0xFFEDE3D3), // sand
+];
+
+/// Saturated partner of each pastel: dots on the page, and the dark-mode tint.
+const List<Color> _courseDeep = [
+  Color(0xFF2F6FDB),
+  Color(0xFF239A5F),
+  Color(0xFFD63B93),
+  Color(0xFFB08300),
+  Color(0xFF1C93A3),
+  Color(0xFF6E9A10),
+  Color(0xFFE0602B),
+  Color(0xFF8C6F45),
 ];
 
 Color courseColor(int index) => courseColors[index % courseColors.length];
+
+/// Fill, text, and dot colors for a course in the given theme. Tiles are
+/// pastel with black ink in both themes (dimmed a little at night), so a
+/// course looks the same everywhere and tile contents never change color.
+({Color fill, Color ink, Color dot}) courseTile(int index, Brightness brightness) {
+  final pastel = courseColors[index % courseColors.length];
+  final deep = _courseDeep[index % _courseDeep.length];
+  return brightness == Brightness.dark
+      ? (fill: Color.lerp(pastel, Colors.black, 0.16)!, ink: Colors.black, dot: pastel)
+      : (fill: pastel, ink: Colors.black, dot: deep);
+}
+
+/// Red for flags and overdue tags drawn on a pastel tile (5:1 or better on
+/// every tile fill, light or dimmed).
+const Color onTileUrgent = Color(0xFFB3241A);
 
 /// Stable color slot for a course code (FNV-1a), so "CSC 3380" gets the same
 /// tint on every device. Users can still pick another color per course.
@@ -241,21 +275,11 @@ int courseColorIndexFor(String courseCode) {
   return hash % courseColors.length;
 }
 
-/// (background, foreground) for a course pill, readable in both themes.
-({Color background, Color foreground}) coursePillColors(int index, Brightness brightness) {
-  final base = courseColor(index);
-  final dark = brightness == Brightness.dark;
-  return (
-    background: base.withValues(alpha: dark ? 0.18 : 0.12),
-    foreground: Color.lerp(base, dark ? Colors.white : Colors.black, dark ? 0.35 : 0.3)!,
-  );
-}
-
 ({Color background, Color foreground, String label}) priorityStyle(Priority priority, BuildContext context) {
   final c = context.colors;
   return switch (priority) {
     Priority.high => (background: c.urgent.withValues(alpha: 0.12), foreground: c.urgentText, label: 'High'),
-    Priority.medium => (background: c.warning.withValues(alpha: 0.14), foreground: c.warningText, label: 'Medium'),
+    Priority.medium => (background: c.warning.withValues(alpha: 0.18), foreground: c.warningText, label: 'Medium'),
     Priority.low => (background: c.fieldFill, foreground: c.textSecondary, label: 'Low'),
   };
 }
@@ -268,18 +292,19 @@ ThemeData buildTheme(Brightness brightness) {
   final dark = brightness == Brightness.dark;
   final c = dark ? AppColors.dark : AppColors.light;
 
-  final scheme = ColorScheme.fromSeed(seedColor: c.accent, brightness: brightness).copyWith(
-    primary: c.accent,
-    onPrimary: dark ? const Color(0xFF0B1020) : Colors.white,
-    primaryContainer: dark ? const Color(0xFF262B5E) : const Color(0xFFEEF2FF),
-    onPrimaryContainer: dark ? const Color(0xFFC7D2FE) : const Color(0xFF3730A3),
+  final scheme = ColorScheme.fromSeed(seedColor: c.ink, brightness: brightness).copyWith(
+    primary: c.ink,
+    onPrimary: c.onInk,
+    primaryContainer: c.fieldFill,
+    onPrimaryContainer: c.textPrimary,
     secondary: c.textSecondary,
     secondaryContainer: c.fieldFill,
     onSecondaryContainer: c.textPrimary,
     tertiary: c.warning,
-    error: c.urgent,
-    errorContainer: dark ? const Color(0xFF3B1219) : const Color(0xFFFEE2E2),
-    onErrorContainer: dark ? const Color(0xFFFECACA) : const Color(0xFF991B1B),
+    error: c.urgentText,
+    onError: c.onInk,
+    errorContainer: dark ? const Color(0xFF3A1210) : const Color(0xFFFDE4E1),
+    onErrorContainer: dark ? const Color(0xFFFFC9C3) : const Color(0xFF7A1810),
     surface: c.surface,
     onSurface: c.textPrimary,
     onSurfaceVariant: c.textSecondary,
@@ -289,16 +314,20 @@ ThemeData buildTheme(Brightness brightness) {
     surfaceContainerHigh: c.surface,
     surfaceContainerHighest: c.fieldFill,
     surfaceTint: Colors.transparent,
-    outline: dark ? const Color(0xFF334155) : const Color(0xFFCBD5E1),
+    outline: dark ? const Color(0xFF4A4A46) : const Color(0xFFBDBDB7),
     outlineVariant: c.border,
-    inverseSurface: dark ? const Color(0xFFF8FAFC) : const Color(0xFF0F172A),
-    onInverseSurface: dark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
-    inversePrimary: dark ? const Color(0xFF4F46E5) : const Color(0xFFA5B4FC),
+    inverseSurface: c.ink,
+    onInverseSurface: c.onInk,
+    inversePrimary: c.onInk,
   );
 
   final text = _textTheme(brightness, c);
-  final pill = const StadiumBorder();
+  const pill = StadiumBorder();
+  // Underline borders (with no visible line until focus) keep the floating
+  // label inside the filled field instead of on its top edge.
   final fieldRadius = BorderRadius.circular(AppRadius.field);
+  InputBorder field([BorderSide side = BorderSide.none]) =>
+      UnderlineInputBorder(borderRadius: fieldRadius, borderSide: side);
 
   return ThemeData(
     useMaterial3: true,
@@ -317,7 +346,7 @@ ThemeData buildTheme(Brightness brightness) {
       surfaceTintColor: Colors.transparent,
       foregroundColor: c.textPrimary,
       centerTitle: false,
-      titleTextStyle: text.titleLarge,
+      titleTextStyle: text.headlineSmall,
       // A transparent bar can't infer icon contrast; set it per theme.
       systemOverlayStyle: (dark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark).copyWith(
         statusBarColor: Colors.transparent,
@@ -325,36 +354,38 @@ ThemeData buildTheme(Brightness brightness) {
         systemNavigationBarIconBrightness: dark ? Brightness.light : Brightness.dark,
       ),
     ),
+    // Flat: no shadow, no outline. A card is a block of color on the page.
     cardTheme: CardThemeData(
       elevation: 0,
       margin: EdgeInsets.zero,
-      color: c.surface,
+      color: c.fieldFill,
       surfaceTintColor: Colors.transparent,
       clipBehavior: Clip.antiAlias,
-      shape: RoundedRectangleBorder(
-        borderRadius: AppRadius.cardAll,
-        side: BorderSide(color: c.border.withValues(alpha: 0.5)),
-      ),
+      shape: const RoundedRectangleBorder(borderRadius: AppRadius.cardAll),
     ),
     inputDecorationTheme: InputDecorationThemeData(
       filled: true,
       fillColor: c.fieldFill,
-      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-      border: OutlineInputBorder(borderRadius: fieldRadius, borderSide: BorderSide.none),
-      enabledBorder: OutlineInputBorder(borderRadius: fieldRadius, borderSide: BorderSide.none),
-      disabledBorder: OutlineInputBorder(borderRadius: fieldRadius, borderSide: BorderSide.none),
-      focusedBorder: OutlineInputBorder(borderRadius: fieldRadius, borderSide: BorderSide(color: c.accent, width: 1.5)),
-      errorBorder: OutlineInputBorder(borderRadius: fieldRadius, borderSide: BorderSide(color: c.urgent)),
-      focusedErrorBorder: OutlineInputBorder(borderRadius: fieldRadius, borderSide: BorderSide(color: c.urgent, width: 1.5)),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
+      border: field(),
+      enabledBorder: field(),
+      disabledBorder: field(),
+      focusedBorder: field(BorderSide(color: c.ink, width: 2)),
+      errorBorder: field(BorderSide(color: c.urgentText)),
+      focusedErrorBorder: field(BorderSide(color: c.urgentText, width: 2)),
       labelStyle: text.bodyMedium?.copyWith(color: c.textSecondary),
-      floatingLabelStyle: text.labelMedium?.copyWith(color: c.accent),
-      hintStyle: text.bodyMedium?.copyWith(color: c.textSecondary.withValues(alpha: 0.8)),
+      floatingLabelStyle: text.labelMedium?.copyWith(color: c.textPrimary),
+      hintStyle: text.bodyMedium?.copyWith(color: c.textSecondary),
     ),
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
+        backgroundColor: c.ink,
+        foregroundColor: c.onInk,
+        disabledBackgroundColor: c.fieldFill,
+        disabledForegroundColor: c.textSecondary,
         shape: pill,
         elevation: 0,
-        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+        padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 15),
         textStyle: text.labelLarge,
       ),
     ),
@@ -362,22 +393,42 @@ ThemeData buildTheme(Brightness brightness) {
       style: OutlinedButton.styleFrom(
         shape: pill,
         foregroundColor: c.textPrimary,
-        side: BorderSide(color: c.border),
-        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+        side: BorderSide(color: c.ink, width: 1.2),
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 15),
         textStyle: text.labelLarge,
       ),
     ),
     textButtonTheme: TextButtonThemeData(
-      style: TextButton.styleFrom(shape: pill, textStyle: text.labelLarge),
+      style: TextButton.styleFrom(
+        shape: pill,
+        foregroundColor: c.textPrimary,
+        textStyle: text.labelLarge?.copyWith(decoration: TextDecoration.underline),
+      ),
+    ),
+    iconButtonTheme: IconButtonThemeData(style: IconButton.styleFrom(foregroundColor: c.textPrimary)),
+    segmentedButtonTheme: SegmentedButtonThemeData(
+      style: ButtonStyle(
+        backgroundColor: WidgetStateProperty.resolveWith(
+          (states) => states.contains(WidgetState.selected) ? c.ink : Colors.transparent,
+        ),
+        foregroundColor: WidgetStateProperty.resolveWith(
+          (states) => states.contains(WidgetState.selected) ? c.onInk : c.textPrimary,
+        ),
+        iconColor: WidgetStateProperty.resolveWith(
+          (states) => states.contains(WidgetState.selected) ? c.onInk : c.textPrimary,
+        ),
+        side: WidgetStatePropertyAll(BorderSide(color: c.ink, width: 1.2)),
+        textStyle: WidgetStatePropertyAll(text.labelLarge),
+      ),
     ),
     chipTheme: ChipThemeData(
       shape: StadiumBorder(side: BorderSide(color: c.border)),
-      side: BorderSide(color: c.border),
-      backgroundColor: c.surface,
-      selectedColor: scheme.primaryContainer,
-      labelStyle: text.labelMedium?.copyWith(color: c.textPrimary),
-      secondaryLabelStyle: text.labelMedium?.copyWith(color: scheme.onPrimaryContainer),
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+      side: BorderSide(color: c.border, width: 1.2),
+      backgroundColor: Colors.transparent,
+      selectedColor: c.ink,
+      labelStyle: text.labelLarge?.copyWith(color: c.textPrimary),
+      secondaryLabelStyle: text.labelLarge?.copyWith(color: c.onInk),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       labelPadding: const EdgeInsets.symmetric(horizontal: 4),
       showCheckmark: false,
       elevation: 0,
@@ -385,23 +436,34 @@ ThemeData buildTheme(Brightness brightness) {
     ),
     checkboxTheme: CheckboxThemeData(
       shape: const CircleBorder(),
-      side: BorderSide(color: c.textSecondary.withValues(alpha: 0.55), width: 1.6),
+      side: BorderSide(color: c.ink, width: 1.8),
       fillColor: WidgetStateProperty.resolveWith(
-        (states) => states.contains(WidgetState.selected) ? c.success : Colors.transparent,
+        (states) => states.contains(WidgetState.selected) ? c.ink : Colors.transparent,
       ),
-      checkColor: const WidgetStatePropertyAll(Colors.white),
+      checkColor: WidgetStatePropertyAll(c.onInk),
       splashRadius: 18,
     ),
+    switchTheme: SwitchThemeData(
+      thumbColor: WidgetStateProperty.resolveWith(
+        (states) => states.contains(WidgetState.selected) ? c.onInk : c.textSecondary,
+      ),
+      trackColor: WidgetStateProperty.resolveWith(
+        (states) => states.contains(WidgetState.selected) ? c.ink : c.fieldFill,
+      ),
+      trackOutlineColor: WidgetStateProperty.resolveWith(
+        (states) => states.contains(WidgetState.selected) ? c.ink : c.border,
+      ),
+    ),
     floatingActionButtonTheme: FloatingActionButtonThemeData(
-      backgroundColor: c.accent,
-      foregroundColor: scheme.onPrimary,
-      elevation: 2,
-      focusElevation: 2,
-      hoverElevation: 3,
-      highlightElevation: 3,
+      backgroundColor: c.ink,
+      foregroundColor: c.onInk,
+      elevation: 0,
+      focusElevation: 0,
+      hoverElevation: 0,
+      highlightElevation: 0,
       shape: pill,
-      extendedTextStyle: text.labelLarge,
-      extendedPadding: const EdgeInsets.symmetric(horizontal: 22),
+      extendedTextStyle: text.labelLarge?.copyWith(fontSize: 15),
+      extendedPadding: const EdgeInsets.symmetric(horizontal: 24),
     ),
     bottomSheetTheme: BottomSheetThemeData(
       backgroundColor: c.surface,
@@ -410,7 +472,7 @@ ThemeData buildTheme(Brightness brightness) {
       elevation: 0,
       modalElevation: 0,
       showDragHandle: true,
-      dragHandleColor: c.border,
+      dragHandleColor: c.textSecondary.withValues(alpha: 0.4),
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(AppRadius.sheet)),
       ),
@@ -419,36 +481,37 @@ ThemeData buildTheme(Brightness brightness) {
       backgroundColor: c.surface,
       surfaceTintColor: Colors.transparent,
       elevation: 0,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(20),
-        side: BorderSide(color: c.border),
-      ),
-      titleTextStyle: text.titleLarge,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.sheet)),
+      titleTextStyle: text.headlineSmall,
     ),
     popupMenuTheme: PopupMenuThemeData(
       color: c.surface,
       surfaceTintColor: Colors.transparent,
-      elevation: 3,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14), side: BorderSide(color: c.border)),
+      elevation: 0,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(18),
+        side: BorderSide(color: c.ink, width: 1.2),
+      ),
     ),
     snackBarTheme: SnackBarThemeData(
       behavior: SnackBarBehavior.floating,
-      backgroundColor: scheme.inverseSurface,
-      contentTextStyle: text.bodyMedium?.copyWith(color: scheme.onInverseSurface),
-      actionTextColor: dark ? c.accent : const Color(0xFFA5B4FC),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      backgroundColor: c.ink,
+      contentTextStyle: text.bodyMedium?.copyWith(color: c.onInk),
+      actionTextColor: dark ? courseColors[0] : courseColors[3],
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       elevation: 0,
     ),
     dividerTheme: DividerThemeData(color: c.border, thickness: 1, space: 1),
     listTileTheme: ListTileThemeData(
-      iconColor: c.textSecondary,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      iconColor: c.textPrimary,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
     ),
-    progressIndicatorTheme: ProgressIndicatorThemeData(color: c.accent, linearTrackColor: c.border),
+    progressIndicatorTheme: ProgressIndicatorThemeData(color: c.ink, linearTrackColor: c.border),
     datePickerTheme: DatePickerThemeData(
       backgroundColor: c.surface,
       surfaceTintColor: Colors.transparent,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.sheet)),
+      headerHeadlineStyle: text.displaySmall,
     ),
     timePickerTheme: TimePickerThemeData(
       backgroundColor: c.surface,
@@ -464,25 +527,31 @@ ThemeData buildTheme(Brightness brightness) {
   );
 }
 
-/// Tight, product-style type scale: negative tracking on large headings,
-/// semi-bold titles, medium-weight body, tracked labels (call sites
-/// uppercase `labelSmall` tags).
+/// Two voices. Display and headline styles are Big Shoulders Display, tall
+/// and condensed like a printed planner header; titles, body, and labels are
+/// Instrument Sans.
 TextTheme _textTheme(Brightness brightness, AppColors c) {
   final base = ThemeData(brightness: brightness)
       .textTheme
       .apply(fontFamily: fontFamily, bodyColor: c.textPrimary, displayColor: c.textPrimary);
+  TextStyle? display(TextStyle? s, double size, FontWeight weight, {double height = 1.0}) =>
+      s?.copyWith(fontFamily: displayFontFamily, fontSize: size, fontWeight: weight, letterSpacing: 0, height: height);
   return base.copyWith(
-    displaySmall: base.displaySmall?.copyWith(fontSize: 32, fontWeight: FontWeight.w800, letterSpacing: -1.1, height: 1.1),
-    headlineMedium: base.headlineMedium?.copyWith(fontSize: 26, fontWeight: FontWeight.w800, letterSpacing: -0.8),
-    headlineSmall: base.headlineSmall?.copyWith(fontSize: 22, fontWeight: FontWeight.w700, letterSpacing: -0.5),
-    titleLarge: base.titleLarge?.copyWith(fontSize: 20, fontWeight: FontWeight.w700, letterSpacing: -0.4),
-    titleMedium: base.titleMedium?.copyWith(fontSize: 16, fontWeight: FontWeight.w600, letterSpacing: -0.2, height: 1.3),
-    titleSmall: base.titleSmall?.copyWith(fontSize: 14, fontWeight: FontWeight.w600, letterSpacing: -0.1),
-    bodyLarge: base.bodyLarge?.copyWith(fontSize: 16, fontWeight: FontWeight.w500),
-    bodyMedium: base.bodyMedium?.copyWith(fontSize: 14, fontWeight: FontWeight.w500),
-    bodySmall: base.bodySmall?.copyWith(fontSize: 12.5, fontWeight: FontWeight.w500, color: c.textSecondary),
+    displayLarge: display(base.displayLarge, 84, FontWeight.w900, height: 0.88),
+    displayMedium: display(base.displayMedium, 56, FontWeight.w900, height: 0.92),
+    displaySmall: display(base.displaySmall, 40, FontWeight.w800),
+    headlineMedium: display(base.headlineMedium, 32, FontWeight.w800),
+    headlineSmall: display(base.headlineSmall, 28, FontWeight.w800),
+    titleLarge: base.titleLarge?.copyWith(fontSize: 20, fontWeight: FontWeight.w600, letterSpacing: -0.2),
+    titleMedium:
+        base.titleMedium?.copyWith(fontSize: 17, fontWeight: FontWeight.w600, letterSpacing: -0.1, height: 1.25),
+    titleSmall: base.titleSmall?.copyWith(fontSize: 14, fontWeight: FontWeight.w600),
+    bodyLarge: base.bodyLarge?.copyWith(fontSize: 16, fontWeight: FontWeight.w400, height: 1.4),
+    bodyMedium: base.bodyMedium?.copyWith(fontSize: 14, fontWeight: FontWeight.w400, height: 1.4),
+    bodySmall:
+        base.bodySmall?.copyWith(fontSize: 13, fontWeight: FontWeight.w400, color: c.textSecondary, height: 1.35),
     labelLarge: base.labelLarge?.copyWith(fontSize: 14, fontWeight: FontWeight.w600, letterSpacing: 0),
-    labelMedium: base.labelMedium?.copyWith(fontSize: 12, fontWeight: FontWeight.w600, letterSpacing: 0.1),
-    labelSmall: base.labelSmall?.copyWith(fontSize: 10.5, fontWeight: FontWeight.w700, letterSpacing: 0.9),
+    labelMedium: base.labelMedium?.copyWith(fontSize: 12.5, fontWeight: FontWeight.w600, letterSpacing: 0),
+    labelSmall: base.labelSmall?.copyWith(fontSize: 11, fontWeight: FontWeight.w600, letterSpacing: 0.2),
   );
 }

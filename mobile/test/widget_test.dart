@@ -34,9 +34,9 @@ void main() {
     _usePhoneScreen(tester);
     await tester.pumpWidget(DueTodayApp(store: await _store(now), api: _offlineApi()));
 
-    expect(find.text('Tuesday'), findsOneWidget);
+    expect(find.text('TUESDAY'), findsOneWidget);
     expect(find.text('September 1'), findsOneWidget);
-    expect(find.text('Nothing due today.'), findsOneWidget);
+    expect(find.text('Nothing due today.'), findsNothing); // no counts before a syllabus
     expect(find.text('Add your first syllabus'), findsOneWidget);
     // One call to action: the first-run button, with no FAB beside it.
     expect(find.text('Add syllabus'), findsOneWidget);
@@ -206,7 +206,7 @@ void main() {
 
     final scaffold = tester.widget<Scaffold>(find.byType(Scaffold).first);
     expect(Theme.of(tester.element(find.byWidget(scaffold))).brightness, Brightness.dark);
-    expect(find.text('Tuesday'), findsOneWidget);
+    expect(find.text('TUESDAY'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -262,6 +262,9 @@ void main() {
     _usePhoneScreen(tester);
     await tester.pumpWidget(DueTodayApp(store: await seeded(), api: _offlineApi()));
 
+    // The button sits at the end of the horizontally scrolling chip row.
+    await tester.ensureVisible(find.byTooltip('Edit a course'));
+    await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Edit a course'));
     await tester.pumpAndSettle();
     expect(find.text('Edit which course?'), findsOneWidget);
@@ -278,5 +281,20 @@ void main() {
     await tester.pumpWidget(DueTodayApp(store: await seeded(), api: _offlineApi()));
 
     expect(tester.getSize(find.byType(CustomScrollView)).width, lessThanOrEqualTo(640));
+  });
+
+  testWidgets('week strip narrows the list to one day and back', (tester) async {
+    _usePhoneScreen(tester);
+    await tester.pumpWidget(DueTodayApp(store: await seeded(), api: _offlineApi()));
+
+    await tester.tap(find.bySemanticsLabel(RegExp('^Thursday, September 3')));
+    await tester.pumpAndSettle();
+    expect(find.text('Thursday, Sep 3'), findsOneWidget);
+    expect(find.text('Quiz 2'), findsOneWidget);
+    expect(find.text('Lab 1'), findsNothing);
+
+    await tester.tap(find.text('Show all'));
+    await tester.pumpAndSettle();
+    expect(find.text('Lab 1'), findsOneWidget);
   });
 }

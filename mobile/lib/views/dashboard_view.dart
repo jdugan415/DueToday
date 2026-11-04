@@ -19,8 +19,9 @@ import 'paste_view.dart';
 /// Overflow-menu entries in the dashboard app bar.
 enum _MenuAction { importCode, share, exportMarkdown, exportCsv }
 
-/// Home screen: today's day and a one-line status, course filters, and
-/// assignments grouped by urgency under sticky section headers.
+/// Home screen, laid out like a planner page: the day as a printed header, a
+/// two-week strip to jump to any day, course filters, and assignments as
+/// course-colored tiles under sticky section headers.
 class DashboardView extends StatefulWidget {
   const DashboardView({super.key});
 
@@ -31,6 +32,9 @@ class DashboardView extends StatefulWidget {
 class _DashboardViewState extends State<DashboardView> {
   /// Selected course code, or null for all courses.
   String? _filter;
+
+  /// Day picked in the week strip, or null for the full overview.
+  DateTime? _day;
 
   static const Duration _fade = Duration(milliseconds: 250);
 
@@ -46,7 +50,7 @@ class _DashboardViewState extends State<DashboardView> {
     final now = store.now();
     final buckets = DashboardBuckets.from(visible, now);
     final firstRun = store.assignments.isEmpty;
-    final nothingHere = visible.isEmpty;
+    final day = _day;
 
     return Scaffold(
       appBar: AppBar(
@@ -110,16 +114,26 @@ class _DashboardViewState extends State<DashboardView> {
         child: AnimatedSwitcher(
           duration: _fade,
           child: CustomScrollView(
-            key: ValueKey('${filter ?? '*all*'}|$firstRun'),
+            key: ValueKey('${filter ?? '*all*'}|$firstRun|$day'),
             slivers: [
               SliverToBoxAdapter(
                 child: _TodayHeader(
                   now: now,
+                  showStatus: !firstRun,
                   overdue: buckets.overdue.length,
                   dueToday: buckets.dueToday.length,
                   thisWeek: buckets.thisWeek.length,
                 ),
               ),
+              if (!firstRun)
+                SliverToBoxAdapter(
+                  child: _WeekStrip(
+                    now: now,
+                    items: visible,
+                    selected: day,
+                    onSelected: (picked) => setState(() => _day = picked),
+                  ),
+                ),
               if (courses.isNotEmpty)
                 SliverToBoxAdapter(
                   child: _CourseFilterBar(
@@ -130,18 +144,20 @@ class _DashboardViewState extends State<DashboardView> {
                 ),
               if (firstRun)
                 SliverFillRemaining(hasScrollBody: false, child: _FirstRun(onAdd: _openPaste))
-              else if (nothingHere)
+              else if (visible.isEmpty)
                 const SliverFillRemaining(hasScrollBody: false, child: _CaughtUp())
+              else if (day != null)
+                ..._daySection(context, day, visible, now)
               else ...[
-                ..._section(context, 'Overdue', colors.urgent, buckets.overdue),
-                ..._section(context, 'Due today', colors.today, buckets.dueToday, showWhenEmpty: true),
-                ..._section(context, 'This week', colors.warning, buckets.thisWeek),
-                ..._section(context, 'Later', colors.textSecondary.withValues(alpha: 0.45), buckets.later),
-                ..._section(context, 'No date', colors.border, buckets.unscheduled),
+                ..._section(context, 'Overdue', buckets.overdue, titleColor: colors.urgentText),
+                ..._section(context, 'Due today', buckets.dueToday, showWhenEmpty: true),
+                ..._section(context, 'This week', buckets.thisWeek),
+                ..._section(context, 'Later', buckets.later),
+                ..._section(context, 'No date', buckets.unscheduled),
                 if (buckets.completed.isNotEmpty) SliverToBoxAdapter(child: _CompletedGroup(items: buckets.completed)),
                 if (store.showSwipeHint) const SliverToBoxAdapter(child: _SwipeHint()),
-                const SliverToBoxAdapter(child: SizedBox(height: 120)),
               ],
+              if (!firstRun) const SliverToBoxAdapter(child: SizedBox(height: 120)),
             ],
           ),
         ),
@@ -158,21 +174,21 @@ class _DashboardViewState extends State<DashboardView> {
     );
   }
 
-  /// A sliver group whose header stays pinned while its cards scroll under it.
+  /// A sliver group whose header stays pinned while its tiles scroll under it.
   List<Widget> _section(
     BuildContext context,
     String title,
-    Color dot,
     List<Assignment> items, {
+    Color? titleColor,
     bool showWhenEmpty = false,
   }) {
     if (items.isEmpty && !showWhenEmpty) return const [];
     return [
       SliverMainAxisGroup(
         slivers: [
-          PinnedHeaderSliver(child: _SectionHeader(title: title, dot: dot, count: items.length)),
+          PinnedHeaderSliver(child: _SectionHeader(title: title, count: items.length, color: titleColor)),
           if (items.isEmpty)
-            const SliverToBoxAdapter(child: _SectionCaughtUp())
+            const SliverToBoxAdapter(child: _EmptyLine(text: 'Nothing due today.'))
           else
             SliverList.builder(
               itemCount: items.length,
@@ -180,6 +196,32 @@ class _DashboardViewState extends State<DashboardView> {
             ),
         ],
       ),
+    ];
+  }
+
+  /// Everything due on the day picked in the week strip, done or not.
+  List<Widget> _daySection(BuildContext context, DateTime day, List<Assignment> visible, DateTime now) {
+    final items = visible.where((a) => a.dueAt != null && DateUtils.isSameDay(a.dueAt, day)).toList()
+      ..sort(DashboardBuckets.compareByUrgency);
+    final isToday = DateUtils.isSameDay(day, now);
+    final title = isToday ? 'Today' : DateFormat('EEEE, MMM d').format(day);
+    return [
+      SliverToBoxAdapter(
+        child: _SectionHeader(
+          title: title,
+          count: items.length,
+          trailing: TextButton(onPressed: () => setState(() => _day = null), child: const Text('Show all')),
+        ),
+      ),
+      if (items.isEmpty)
+        SliverToBoxAdapter(
+          child: _EmptyLine(text: isToday ? 'Nothing due today.' : 'Nothing due ${DateFormat('EEEE').format(day)}.'),
+        )
+      else
+        SliverList.builder(
+          itemCount: items.length,
+          itemBuilder: (context, i) => AssignmentCard(key: ValueKey(items[i].id), assignment: items[i]),
+        ),
     ];
   }
 
@@ -257,11 +299,20 @@ class _DashboardViewState extends State<DashboardView> {
   }
 }
 
-/// The day, large, with one plain sentence of what's due under it.
+/// The day as a printed planner header, with one plain sentence under it.
 class _TodayHeader extends StatelessWidget {
-  const _TodayHeader({required this.now, required this.overdue, required this.dueToday, required this.thisWeek});
+  const _TodayHeader({
+    required this.now,
+    required this.showStatus,
+    required this.overdue,
+    required this.dueToday,
+    required this.thisWeek,
+  });
 
   final DateTime now;
+
+  /// False before any syllabus is added, when a count would mean nothing.
+  final bool showStatus;
   final int overdue;
   final int dueToday;
   final int thisWeek;
@@ -276,40 +327,162 @@ class _TodayHeader extends StatelessWidget {
     ].join(', ');
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+      padding: const EdgeInsets.fromLTRB(20, 0, 20, 18),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            DateFormat('EEEE').format(now),
-            style: text.displaySmall?.copyWith(fontSize: 44, letterSpacing: -1.6, height: 1.05),
-          ),
-          const SizedBox(height: 2),
           Text(DateFormat('MMMM d').format(now), style: text.titleMedium?.copyWith(color: colors.textSecondary)),
-          const SizedBox(height: 12),
-          Text.rich(
-            TextSpan(children: [
-              if (overdue > 0)
-                TextSpan(
-                  text: '$overdue overdue, ',
-                  style: TextStyle(color: colors.urgentText, fontWeight: FontWeight.w700),
-                ),
-              TextSpan(text: '$status.'),
-            ]),
-            style: text.bodyLarge,
-          ),
+          // The day is the page's one loud element.
+          Text(DateFormat('EEEE').format(now).toUpperCase(), style: text.displayLarge),
+          if (showStatus) ...[
+            const SizedBox(height: 10),
+            Text.rich(
+              TextSpan(children: [
+                if (overdue > 0)
+                  TextSpan(
+                    text: '$overdue overdue, ',
+                    style: TextStyle(color: colors.urgentText, fontWeight: FontWeight.w600),
+                  ),
+                TextSpan(text: '$status.'),
+              ]),
+              style: text.bodyLarge,
+            ),
+          ],
         ],
       ),
     );
   }
 }
 
+/// Two weeks of day chips starting today. Dots show what's due that day in
+/// course colors; tapping a day narrows the list to it, tapping again clears.
+class _WeekStrip extends StatelessWidget {
+  const _WeekStrip({required this.now, required this.items, required this.selected, required this.onSelected});
+
+  static const int days = 14;
+
+  final DateTime now;
+  final List<Assignment> items;
+  final DateTime? selected;
+  final ValueChanged<DateTime?> onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    final store = context.read<AssignmentStore>();
+    final start = DateUtils.dateOnly(now);
+    final dots = <DateTime, List<int>>{};
+    for (final a in items) {
+      final due = a.dueAt;
+      if (due == null || a.completed) continue;
+      final colorIndex = store.courseFor(a.courseCode)?.colorIndex ?? courseColorIndexFor(a.courseCode);
+      final slots = dots.putIfAbsent(DateUtils.dateOnly(due), () => []);
+      if (!slots.contains(colorIndex)) slots.add(colorIndex);
+    }
+
+    return SizedBox(
+      height: 92,
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        itemCount: days,
+        separatorBuilder: (_, __) => const SizedBox(width: 6),
+        itemBuilder: (context, i) {
+          final date = DateTime(start.year, start.month, start.day + i);
+          final isSelected = selected != null && DateUtils.isSameDay(selected, date);
+          return _DayChip(
+            date: date,
+            isToday: i == 0,
+            selected: isSelected,
+            dots: dots[date] ?? const [],
+            onTap: () => onSelected(isSelected ? null : date),
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _DayChip extends StatelessWidget {
+  const _DayChip({
+    required this.date,
+    required this.isToday,
+    required this.selected,
+    required this.dots,
+    required this.onTap,
+  });
+
+  final DateTime date;
+  final bool isToday;
+  final bool selected;
+  final List<int> dots;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    final text = Theme.of(context).textTheme;
+    final brightness = Theme.of(context).brightness;
+    final fg = selected ? colors.onInk : colors.textPrimary;
+    final count = dots.length;
+
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: '${DateFormat('EEEE, MMMM d').format(date)}${isToday ? ', today' : ''}, '
+          '${count == 0 ? 'nothing due' : '$count ${count == 1 ? 'course has' : 'courses have'} work due'}',
+      excludeSemantics: true,
+      child: Material(
+        color: selected ? colors.ink : colors.fieldFill,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(18),
+          side: isToday && !selected ? BorderSide(color: colors.ink, width: 1.5) : BorderSide.none,
+        ),
+        child: InkWell(
+          customBorder: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+          onTap: onTap,
+          child: SizedBox(
+            width: 50,
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Text(DateFormat('EEE').format(date), style: text.labelMedium?.copyWith(color: fg)),
+                Text('${date.day}', style: text.headlineSmall?.copyWith(color: fg, height: 1.05)),
+                const SizedBox(height: 4),
+                SizedBox(
+                  height: 6,
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      for (final slot in dots.take(3))
+                        Container(
+                          width: 6,
+                          height: 6,
+                          margin: const EdgeInsets.symmetric(horizontal: 1.5),
+                          decoration: BoxDecoration(
+                            // On the black chip the pastel reads; on paper the deep hue does.
+                            color: selected ? courseColor(slot) : courseTile(slot, brightness).dot,
+                            shape: BoxShape.circle,
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _SectionHeader extends StatelessWidget {
-  const _SectionHeader({required this.title, required this.dot, required this.count});
+  const _SectionHeader({required this.title, required this.count, this.color, this.trailing});
 
   final String title;
-  final Color dot;
   final int count;
+  final Color? color;
+  final Widget? trailing;
 
   @override
   Widget build(BuildContext context) {
@@ -317,15 +490,29 @@ class _SectionHeader extends StatelessWidget {
     final text = Theme.of(context).textTheme;
     return Container(
       color: colors.background,
-      padding: const EdgeInsets.fromLTRB(20, 14, 20, 8),
+      padding: const EdgeInsets.fromLTRB(20, 18, 12, 8),
       child: Row(
         children: [
-          Container(width: 8, height: 8, decoration: BoxDecoration(color: dot, shape: BoxShape.circle)),
-          const SizedBox(width: 10),
-          Text(title, style: text.titleSmall),
-          const SizedBox(width: 8),
-          if (count > 0)
-            Text('$count', style: text.labelMedium?.copyWith(color: colors.textSecondary)),
+          // The title gives way first, so the trailing action never leaves the screen.
+          Expanded(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.baseline,
+              textBaseline: TextBaseline.alphabetic,
+              children: [
+                Flexible(
+                  child: Text(
+                    title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: text.headlineSmall?.copyWith(color: color),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                if (count > 0) Text('$count', style: text.titleMedium?.copyWith(color: colors.textSecondary)),
+              ],
+            ),
+          ),
+          if (trailing != null) trailing!,
         ],
       ),
     );
@@ -349,9 +536,10 @@ class _CourseFilterBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final brightness = Theme.of(context).brightness;
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
-      padding: const EdgeInsets.fromLTRB(16, 0, 16, 6),
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
       child: Row(
         children: [
           ChoiceChip(
@@ -364,7 +552,7 @@ class _CourseFilterBar extends StatelessWidget {
             GestureDetector(
               onLongPress: () => showCourseSheet(context, course),
               child: ChoiceChip(
-                avatar: CircleAvatar(backgroundColor: courseColor(course.colorIndex), radius: 5),
+                avatar: CircleAvatar(backgroundColor: courseTile(course.colorIndex, brightness).dot, radius: 5),
                 label: Text(course.code),
                 // No tooltip: Tooltip claims long-press, which opens the course sheet.
                 selected: selected == course.code,
@@ -384,7 +572,8 @@ class _CourseFilterBar extends StatelessWidget {
   }
 }
 
-/// Shown before any syllabus has been added.
+/// Shown before any syllabus has been added: three sample tiles show what
+/// the page will look like, then one button to start.
 class _FirstRun extends StatelessWidget {
   const _FirstRun({required this.onAdd});
 
@@ -394,28 +583,43 @@ class _FirstRun extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = context.colors;
+    final brightness = theme.brightness;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(32, 24, 32, 96),
+      padding: const EdgeInsets.fromLTRB(20, 8, 20, 48),
       child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Container(
-            width: 88,
-            height: 88,
-            decoration: BoxDecoration(color: theme.colorScheme.primaryContainer, shape: BoxShape.circle),
-            child: Icon(Icons.event_note_rounded, size: 38, color: colors.accent),
-          ),
-          const SizedBox(height: 20),
-          Text('Add your first syllabus', style: theme.textTheme.headlineSmall, textAlign: TextAlign.center),
-          const SizedBox(height: 8),
-          ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 320),
-            child: Text(
-              'Paste the course schedule or upload the PDF. DueToday finds every due date '
-              'and sorts them by what\'s due first.',
-              style: theme.textTheme.bodyMedium?.copyWith(color: colors.textSecondary, height: 1.45),
-              textAlign: TextAlign.center,
+          ExcludeSemantics(
+            child: Column(
+              children: [
+                for (final (slot, label, angle) in [(0, 'Lab 1', -0.02), (2, 'Quiz 2', 0.015), (3, 'Midterm', -0.01)])
+                  Transform.rotate(
+                    angle: angle,
+                    child: Container(
+                      height: 44,
+                      margin: const EdgeInsets.only(bottom: 6),
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      alignment: Alignment.centerLeft,
+                      decoration: BoxDecoration(
+                        color: courseTile(slot, brightness).fill,
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      child: Text(
+                        label,
+                        style: theme.textTheme.titleMedium?.copyWith(color: courseTile(slot, brightness).ink),
+                      ),
+                    ),
+                  ),
+              ],
             ),
+          ),
+          const SizedBox(height: 28),
+          Text('Add your first syllabus', style: theme.textTheme.displaySmall),
+          const SizedBox(height: 8),
+          Text(
+            'Paste the course schedule or upload the PDF. DueToday finds every due date '
+            'and lays them out by day, one color per course.',
+            style: theme.textTheme.bodyLarge?.copyWith(color: colors.textSecondary),
           ),
           const SizedBox(height: 24),
           FilledButton.icon(
@@ -436,20 +640,16 @@ class _CaughtUp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final colors = context.colors;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(32, 24, 32, 120),
+      padding: const EdgeInsets.fromLTRB(20, 24, 20, 120),
       child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(Icons.task_alt_rounded, size: 40, color: colors.success),
-          const SizedBox(height: 16),
-          Text('All caught up', style: theme.textTheme.headlineSmall, textAlign: TextAlign.center),
+          Text('All caught up', style: theme.textTheme.displaySmall),
           const SizedBox(height: 6),
           Text(
             'Nothing left in this course.',
-            style: theme.textTheme.bodyMedium?.copyWith(color: colors.textSecondary),
-            textAlign: TextAlign.center,
+            style: theme.textTheme.bodyLarge?.copyWith(color: context.colors.textSecondary),
           ),
         ],
       ),
@@ -457,29 +657,21 @@ class _CaughtUp extends StatelessWidget {
   }
 }
 
-/// Inline empty state for a single pinned section.
-class _SectionCaughtUp extends StatelessWidget {
-  const _SectionCaughtUp();
+/// A quiet line under a section that has nothing in it.
+class _EmptyLine extends StatelessWidget {
+  const _EmptyLine({required this.text});
+
+  final String text;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-        decoration: BoxDecoration(
-          borderRadius: AppRadius.cardAll,
-          border: Border.all(color: colors.border.withValues(alpha: 0.8)),
-        ),
-        child: Row(
-          children: [
-            Icon(Icons.check_circle_outline_rounded, size: 18, color: colors.success),
-            const SizedBox(width: 10),
-            Text('Nothing due today', style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: colors.textSecondary)),
-          ],
-        ),
-      ),
+    return Container(
+      margin: const EdgeInsets.fromLTRB(20, 0, 20, 4),
+      padding: const EdgeInsets.symmetric(vertical: 14),
+      decoration: BoxDecoration(
+          border: Border(top: BorderSide(color: colors.border), bottom: BorderSide(color: colors.border))),
+      child: Text(text, style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: colors.textSecondary)),
     );
   }
 }
@@ -491,21 +683,19 @@ class _CompletedGroup extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.colors;
     return Theme(
       data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
       child: ExpansionTile(
         tilePadding: const EdgeInsets.symmetric(horizontal: 20),
         childrenPadding: EdgeInsets.zero,
-        leading: Icon(Icons.task_alt_rounded, size: 18, color: colors.success),
-        title: Text('Completed (${items.length})', style: Theme.of(context).textTheme.titleSmall),
+        title: Text('Completed (${items.length})', style: Theme.of(context).textTheme.headlineSmall),
         children: [for (final a in items) AssignmentCard(key: ValueKey(a.id), assignment: a)],
       ),
     );
   }
 }
 
-/// Shown until the user swipes a card for the first time.
+/// Shown until the user swipes a tile for the first time.
 class _SwipeHint extends StatelessWidget {
   const _SwipeHint();
 
@@ -513,10 +703,9 @@ class _SwipeHint extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 20, 16, 0),
+      padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
       child: Text(
-        'Tip: swipe a card right to complete it or left to delete it.',
-        textAlign: TextAlign.center,
+        'Tip: swipe a tile right to complete it or left to delete it.',
         style: theme.textTheme.bodySmall,
       ),
     );

@@ -1,5 +1,3 @@
-import 'dart:ui';
-
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
@@ -58,8 +56,7 @@ class _StagingViewState extends State<StagingView> {
   }
 
   /// What's shown and what Confirm stores.
-  List<Assignment> get _visible =>
-      _includePast ? _items : _items.where((a) => !_pastIds.contains(a.id)).toList();
+  List<Assignment> get _visible => _includePast ? _items : _items.where((a) => !_pastIds.contains(a.id)).toList();
 
   int get _pastCount => _items.where((a) => _pastIds.contains(a.id)).length;
 
@@ -84,9 +81,7 @@ class _StagingViewState extends State<StagingView> {
       lastDate: DateTime(now.year + 2),
     );
     if (picked == null) return;
-    final time = item.dueAt == null
-        ? const TimeOfDay(hour: 23, minute: 59)
-        : TimeOfDay.fromDateTime(item.dueAt!);
+    final time = item.dueAt == null ? const TimeOfDay(hour: 23, minute: 59) : TimeOfDay.fromDateTime(item.dueAt!);
     _replace(item.copyWith(
       dueAt: DateTime(picked.year, picked.month, picked.day, time.hour, time.minute),
       confidence: 1.0,
@@ -149,66 +144,63 @@ class _StagingViewState extends State<StagingView> {
     final visible = _visible;
     final pastCount = _pastCount;
     return Scaffold(
-      appBar: AppBar(title: const Text('Review')),
+      // No title: the "N assignments found" heading below names the screen.
+      appBar: AppBar(),
       body: ContentWidth(
         child: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
-        children: [
-          _DetectedBanner(
-            count: visible.length,
-            codeController: _codeController,
-            nameController: _nameController,
-          ),
-          for (final warning in widget.result.warnings) _WarningRow(text: warning),
-          if (pastCount > 0) ...[
-            const SizedBox(height: 10),
-            _PastItemsToggle(
-              count: pastCount,
-              included: _includePast,
-              onChanged: (value) => setState(() => _includePast = value),
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+          children: [
+            _DetectedBanner(
+              count: visible.length,
+              codeController: _codeController,
+              nameController: _nameController,
             ),
-          ],
-          const SizedBox(height: 6),
-          if (visible.isEmpty)
-            Padding(
-              padding: const EdgeInsets.all(32),
-              child: Text(
-                'Nothing left to add.',
-                textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: context.colors.textSecondary),
+            for (final warning in widget.result.warnings) _WarningRow(text: warning),
+            if (pastCount > 0) ...[
+              const SizedBox(height: 10),
+              _PastItemsToggle(
+                count: pastCount,
+                included: _includePast,
+                onChanged: (value) => setState(() => _includePast = value),
               ),
-            ),
-          for (final item in visible)
-            Dismissible(
-              key: ValueKey(item.id),
-              direction: DismissDirection.endToStart,
-              background: Container(
-                margin: const EdgeInsets.symmetric(vertical: 5),
-                padding: const EdgeInsets.only(right: 24),
-                alignment: Alignment.centerRight,
-                decoration: BoxDecoration(
-                  color: context.colors.urgent.withValues(alpha: 0.12),
-                  borderRadius: AppRadius.cardAll,
+            ],
+            const SizedBox(height: 6),
+            if (visible.isEmpty)
+              Padding(
+                padding: const EdgeInsets.all(32),
+                child: Text(
+                  'Nothing left to add.',
+                  textAlign: TextAlign.center,
+                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: context.colors.textSecondary),
                 ),
-                child: Icon(Icons.delete_outline_rounded, color: context.colors.urgentText),
               ),
-              onDismissed: (_) => _discard(item),
-              child: _StagingCard(
-                item: item,
-                isPast: _pastIds.contains(item.id),
-                onTitleChanged: (title) => _replace(item.copyWith(title: title)),
-                onPickDate: () => _pickDate(item),
-                onPickTime: () => _pickTime(item),
-                onDiscard: () => _discard(item),
-                deadlineReviewed: _reviewedDeadlines.contains(item.id),
-                onConfirmDeadline: () => setState(() => _reviewedDeadlines.add(item.id)),
-                onClearDeadline: () {
-                  _replace(item.copyWith(clearDueAt: true, timeSpecified: false));
-                  setState(() => _reviewedDeadlines.add(item.id));
-                },
+            for (final item in visible)
+              Dismissible(
+                key: ValueKey(item.id),
+                direction: DismissDirection.endToStart,
+                background: Container(
+                  padding: const EdgeInsets.only(right: 24),
+                  alignment: Alignment.centerRight,
+                  color: context.colors.urgent.withValues(alpha: 0.12),
+                  child: Icon(Icons.delete_outline_rounded, color: context.colors.urgentText),
+                ),
+                onDismissed: (_) => _discard(item),
+                child: _StagingCard(
+                  item: item,
+                  isPast: _pastIds.contains(item.id),
+                  onTitleChanged: (title) => _replace(item.copyWith(title: title)),
+                  onPickDate: () => _pickDate(item),
+                  onPickTime: () => _pickTime(item),
+                  onDiscard: () => _discard(item),
+                  deadlineReviewed: _reviewedDeadlines.contains(item.id),
+                  onConfirmDeadline: () => setState(() => _reviewedDeadlines.add(item.id)),
+                  onClearDeadline: () {
+                    _replace(item.copyWith(clearDueAt: true, timeSpecified: false));
+                    setState(() => _reviewedDeadlines.add(item.id));
+                  },
+                ),
               ),
-            ),
-        ],
+          ],
         ),
       ),
       bottomNavigationBar: _BottomDock(
@@ -231,24 +223,19 @@ class _DetectedBanner extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = context.colors;
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: colors.surface,
-        borderRadius: AppRadius.cardAll,
-        border: Border.all(color: colors.border),
-      ),
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
             '$count ${count == 1 ? 'assignment' : 'assignments'} found',
-            style: theme.textTheme.titleLarge,
+            style: theme.textTheme.displaySmall,
           ),
-          const SizedBox(height: 6),
+          const SizedBox(height: 4),
           Text(
             'Set the course once, it applies to every item. Tap a date or time to change it.',
-            style: theme.textTheme.bodySmall,
+            style: theme.textTheme.bodyMedium?.copyWith(color: colors.textSecondary),
           ),
           const SizedBox(height: 14),
           // Stacked, not side by side: course codes like "MATH 2057" need the
@@ -307,9 +294,9 @@ class _PastItemsToggle extends StatelessWidget {
     final colors = context.colors;
     // A Material (not a colored Container) so the tile's ink ripple is visible.
     return Material(
-      color: colors.surface,
+      color: colors.fieldFill,
       clipBehavior: Clip.antiAlias,
-      shape: RoundedRectangleBorder(borderRadius: AppRadius.cardAll, side: BorderSide(color: colors.border)),
+      shape: const RoundedRectangleBorder(borderRadius: AppRadius.cardAll),
       child: SwitchListTile(
         secondary: Icon(Icons.history_rounded, color: colors.textSecondary),
         title: Text(
@@ -355,10 +342,14 @@ class _StagingCard extends StatelessWidget {
     final theme = Theme.of(context);
     final colors = context.colors;
     final due = item.dueAt;
-    return Card(
-      margin: const EdgeInsets.symmetric(vertical: 5),
+    // A checklist row under a rule, not a card: the page stays flat.
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: colors.background,
+        border: Border(top: BorderSide(color: colors.border)),
+      ),
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(14, 6, 6, 12),
+        padding: const EdgeInsets.fromLTRB(4, 8, 0, 14),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -444,8 +435,7 @@ class _StagingCard extends StatelessWidget {
                     onPressed: onConfirmDeadline,
                     child: Text(due == null ? 'Keep without deadline' : 'Confirm deadline'),
                   ),
-                  if (due != null)
-                    TextButton(onPressed: onClearDeadline, child: const Text('Leave deadline unset')),
+                  if (due != null) TextButton(onPressed: onClearDeadline, child: const Text('Leave deadline unset')),
                 ],
               ),
             ],
@@ -476,10 +466,9 @@ class _PickerChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
-    final scheme = Theme.of(context).colorScheme;
-    final fg = emphasize ? scheme.onPrimaryContainer : colors.textPrimary;
+    final fg = emphasize ? colors.onInk : colors.textPrimary;
     return Material(
-      color: emphasize ? scheme.primaryContainer : colors.fieldFill,
+      color: emphasize ? colors.ink : colors.fieldFill,
       shape: const StadiumBorder(),
       child: InkWell(
         customBorder: const StadiumBorder(),
@@ -500,7 +489,7 @@ class _PickerChip extends StatelessWidget {
   }
 }
 
-/// Frosted dock pinned above the system navigation bar.
+/// Solid dock on the page color, under a rule, above the system navigation bar.
 class _BottomDock extends StatelessWidget {
   const _BottomDock({required this.count, required this.onDiscardAll, required this.onConfirm});
 
@@ -511,21 +500,18 @@ class _BottomDock extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
-    return ClipRect(
-      child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
-        child: Container(
-          decoration: BoxDecoration(
-            color: colors.surface.withValues(alpha: 0.86),
-            border: Border(top: BorderSide(color: colors.border)),
-          ),
-          child: SafeArea(
-            top: false,
-            child: Align(
-              heightFactor: 1,
-              child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: contentMaxWidth),
-              child: Padding(
+    return Container(
+      decoration: BoxDecoration(
+        color: colors.background,
+        border: Border(top: BorderSide(color: colors.border)),
+      ),
+      child: SafeArea(
+        top: false,
+        child: Align(
+          heightFactor: 1,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: contentMaxWidth),
+            child: Padding(
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
               child: Row(
                 children: [
@@ -543,8 +529,6 @@ class _BottomDock extends StatelessWidget {
                   ),
                 ],
               ),
-            ),
-            ),
             ),
           ),
         ),

@@ -131,14 +131,14 @@ class _CourseSheetState extends State<_CourseSheet> {
                       width: 40,
                       height: 40,
                       decoration: BoxDecoration(
-                        color: courseColors[i],
+                        color: courseTile(i, theme.brightness).fill,
                         shape: BoxShape.circle,
                         border: Border.all(
                           color: i == _colorIndex ? theme.colorScheme.onSurface : Colors.transparent,
                           width: 3,
                         ),
                       ),
-                      child: i == _colorIndex ? const Icon(Icons.check, color: Colors.white) : null,
+                      child: i == _colorIndex ? Icon(Icons.check, color: courseTile(i, theme.brightness).ink) : null,
                     ),
                   ),
                 ),

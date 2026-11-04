@@ -119,7 +119,7 @@ void main() {
       ));
       expect(find.text('Or upload syllabus PDF'), findsOneWidget);
       expect(find.text('Supports .pdf files up to 10MB'), findsOneWidget);
-      expect(find.byIcon(Icons.picture_as_pdf_rounded), findsOneWidget);
+      expect(find.byIcon(Icons.picture_as_pdf_outlined), findsOneWidget);
       expect(find.text('Choose file'), findsOneWidget);
     });
 

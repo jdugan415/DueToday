@@ -104,9 +104,7 @@ class _EditAssignmentViewState extends State<EditAssignmentView> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colorIndex = context.select<AssignmentStore, int>(
-      (s) =>
-          s.courseFor(widget.assignment.courseCode)?.colorIndex ??
-          courseColorIndexFor(widget.assignment.courseCode),
+      (s) => s.courseFor(widget.assignment.courseCode)?.colorIndex ?? courseColorIndexFor(widget.assignment.courseCode),
     );
     final due = _dueAt;
     final preview = widget.assignment.copyWith(dueAt: due, clearDueAt: due == null, timeSpecified: _timeSpecified);
@@ -124,79 +122,79 @@ class _EditAssignmentViewState extends State<EditAssignmentView> {
       ),
       body: ContentWidth(
         child: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          Row(
-            children: [
-              CoursePill(code: widget.assignment.courseCode, colorIndex: colorIndex),
-              const SizedBox(width: 8),
-              Text(toBeginningOfSentenceCase(widget.assignment.taskType), style: theme.textTheme.labelLarge),
-            ],
-          ),
-          const SizedBox(height: 16),
-          TextField(
-            controller: _title,
-            textCapitalization: TextCapitalization.sentences,
-            decoration: const InputDecoration(labelText: 'Title'),
-            onChanged: (_) => setState(() {}),
-          ),
-          const SizedBox(height: 24),
-          Text('Due', style: theme.textTheme.titleSmall),
-          const SizedBox(height: 8),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              OutlinedButton.icon(
-                onPressed: _pickDate,
-                icon: const Icon(Icons.event),
-                label: Text(due == null ? 'Set date' : formatDue(preview.copyWith(timeSpecified: false))),
-              ),
-              if (due != null)
-                OutlinedButton.icon(
-                  onPressed: _pickTime,
-                  icon: const Icon(Icons.schedule),
-                  label: Text(DateFormat('h:mm a').format(due)),
-                ),
-              if (due != null)
-                TextButton.icon(
-                  onPressed: () => setState(() => _dueAt = null),
-                  icon: const Icon(Icons.clear),
-                  label: const Text('Clear'),
-                ),
-            ],
-          ),
-          const SizedBox(height: 24),
-          Text('Priority', style: theme.textTheme.titleSmall),
-          const SizedBox(height: 8),
-          SegmentedButton<Priority>(
-            segments: const [
-              ButtonSegment(value: Priority.high, label: Text('High'), icon: Icon(Icons.priority_high)),
-              ButtonSegment(value: Priority.medium, label: Text('Medium')),
-              ButtonSegment(value: Priority.low, label: Text('Low')),
-            ],
-            selected: {_priority},
-            onSelectionChanged: (selection) => setState(() => _priority = selection.first),
-          ),
-          const SizedBox(height: 24),
-          TextField(
-            controller: _notes,
-            minLines: 3,
-            maxLines: 8,
-            textCapitalization: TextCapitalization.sentences,
-            decoration: const InputDecoration(
-              labelText: 'Notes',
-              hintText: 'Rubric link, room number, what to bring…',
-              alignLabelWithHint: true,
+          padding: const EdgeInsets.all(16),
+          children: [
+            Row(
+              children: [
+                CoursePill(code: widget.assignment.courseCode, colorIndex: colorIndex),
+                const SizedBox(width: 8),
+                Text(toBeginningOfSentenceCase(widget.assignment.taskType), style: theme.textTheme.labelLarge),
+              ],
             ),
-          ),
-          if (widget.assignment.sourceLine != null) ...[
+            const SizedBox(height: 16),
+            TextField(
+              controller: _title,
+              textCapitalization: TextCapitalization.sentences,
+              decoration: const InputDecoration(labelText: 'Title'),
+              onChanged: (_) => setState(() {}),
+            ),
             const SizedBox(height: 24),
-            Text('From syllabus', style: theme.textTheme.titleSmall),
-            const SizedBox(height: 4),
-            Text(widget.assignment.sourceLine!, style: theme.textTheme.bodySmall),
+            Text('Due', style: theme.textTheme.titleSmall),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                OutlinedButton.icon(
+                  onPressed: _pickDate,
+                  icon: const Icon(Icons.event),
+                  label: Text(due == null ? 'Set date' : formatDue(preview.copyWith(timeSpecified: false))),
+                ),
+                if (due != null)
+                  OutlinedButton.icon(
+                    onPressed: _pickTime,
+                    icon: const Icon(Icons.schedule),
+                    label: Text(DateFormat('h:mm a').format(due)),
+                  ),
+                if (due != null)
+                  TextButton.icon(
+                    onPressed: () => setState(() => _dueAt = null),
+                    icon: const Icon(Icons.clear),
+                    label: const Text('Clear'),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 24),
+            Text('Priority', style: theme.textTheme.titleSmall),
+            const SizedBox(height: 8),
+            SegmentedButton<Priority>(
+              segments: const [
+                ButtonSegment(value: Priority.high, label: Text('High'), icon: Icon(Icons.priority_high)),
+                ButtonSegment(value: Priority.medium, label: Text('Medium')),
+                ButtonSegment(value: Priority.low, label: Text('Low')),
+              ],
+              selected: {_priority},
+              onSelectionChanged: (selection) => setState(() => _priority = selection.first),
+            ),
+            const SizedBox(height: 24),
+            TextField(
+              controller: _notes,
+              minLines: 3,
+              maxLines: 8,
+              textCapitalization: TextCapitalization.sentences,
+              decoration: const InputDecoration(
+                labelText: 'Notes',
+                hintText: 'Rubric link, room number, what to bring…',
+                alignLabelWithHint: true,
+              ),
+            ),
+            if (widget.assignment.sourceLine != null) ...[
+              const SizedBox(height: 24),
+              Text('From syllabus', style: theme.textTheme.titleSmall),
+              const SizedBox(height: 4),
+              Text(widget.assignment.sourceLine!, style: theme.textTheme.bodySmall),
+            ],
           ],
-        ],
         ),
       ),
     );

@@ -153,45 +153,45 @@ class _PasteViewState extends State<PasteView> {
       body: SafeArea(
         child: ContentWidth(
           child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              TextField(
-                controller: _codeController,
-                enabled: !_loading,
-                textCapitalization: TextCapitalization.characters,
-                decoration: const InputDecoration(
-                  labelText: 'Course code (optional)',
-                  hintText: 'Detected automatically, e.g. CSC 4330',
-                ),
-              ),
-              const SizedBox(height: 12),
-              _PdfUploadCard(busy: _busy, onChoose: _loading ? null : _uploadPdf),
-              const SizedBox(height: 12),
-              Expanded(
-                child: TextField(
-                  controller: _textController,
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                TextField(
+                  controller: _codeController,
                   enabled: !_loading,
-                  expands: true,
-                  maxLines: null,
-                  textAlignVertical: TextAlignVertical.top,
-                  keyboardType: TextInputType.multiline,
+                  textCapitalization: TextCapitalization.characters,
                   decoration: const InputDecoration(
-                    labelText: 'Syllabus schedule',
-                    hintText: 'Paste the course schedule or the whole syllabus here…',
-                    alignLabelWithHint: true,
+                    labelText: 'Course code (optional)',
+                    hintText: 'Detected automatically, e.g. CSC 4330',
                   ),
                 ),
-              ),
-              const SizedBox(height: 12),
-              FilledButton(
-                onPressed: _loading ? null : _parseText,
-                child: const Text('Find assignments'),
-              ),
-            ],
+                const SizedBox(height: 12),
+                _PdfUploadCard(busy: _busy, onChoose: _loading ? null : _uploadPdf),
+                const SizedBox(height: 12),
+                Expanded(
+                  child: TextField(
+                    controller: _textController,
+                    enabled: !_loading,
+                    expands: true,
+                    maxLines: null,
+                    textAlignVertical: TextAlignVertical.top,
+                    keyboardType: TextInputType.multiline,
+                    decoration: const InputDecoration(
+                      labelText: 'Syllabus schedule',
+                      hintText: 'Paste the course schedule or the whole syllabus here…',
+                      alignLabelWithHint: true,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                FilledButton(
+                  onPressed: _loading ? null : _parseText,
+                  child: const Text('Find assignments'),
+                ),
+              ],
+            ),
           ),
-        ),
         ),
       ),
     );
@@ -207,47 +207,41 @@ class _PdfUploadCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final colors = context.colors;
-    return Card(
-      margin: EdgeInsets.zero,
-      elevation: 0,
-      color: theme.colorScheme.surfaceContainerLow,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-        side: BorderSide(color: theme.colorScheme.outlineVariant),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(12),
-        child: Row(
-          children: [
-            Container(
-              padding: const EdgeInsets.all(10),
-              decoration: BoxDecoration(
-                color: theme.colorScheme.primaryContainer,
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Icon(Icons.picture_as_pdf_rounded, color: colors.accent, size: 28),
+    // A butter tile, like a course tile: the PDF route is the other way in.
+    final tile = courseTile(3, theme.brightness);
+    return Container(
+      padding: const EdgeInsets.fromLTRB(16, 14, 12, 14),
+      decoration: BoxDecoration(color: tile.fill, borderRadius: AppRadius.cardAll),
+      child: Row(
+        children: [
+          Icon(Icons.picture_as_pdf_outlined, color: tile.ink, size: 26),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Or upload syllabus PDF', style: theme.textTheme.titleSmall?.copyWith(color: tile.ink)),
+                const SizedBox(height: 2),
+                Text(
+                  busy ?? 'Supports .pdf files up to 10MB',
+                  style: theme.textTheme.bodySmall?.copyWith(color: tile.ink.withValues(alpha: 0.72)),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ],
             ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text('Or upload syllabus PDF', style: theme.textTheme.titleSmall),
-                  const SizedBox(height: 2),
-                  Text(
-                    busy ?? 'Supports .pdf files up to 10MB',
-                    style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ],
-              ),
+          ),
+          const SizedBox(width: 8),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: tile.ink,
+              foregroundColor: tile.fill,
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
             ),
-            const SizedBox(width: 8),
-            FilledButton.tonal(onPressed: onChoose, child: const Text('Choose file')),
-          ],
-        ),
+            onPressed: onChoose,
+            child: const Text('Choose file'),
+          ),
+        ],
       ),
     );
   }
