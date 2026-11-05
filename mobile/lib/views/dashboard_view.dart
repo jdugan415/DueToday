@@ -51,8 +51,15 @@ class _DashboardViewState extends State<DashboardView> {
     final buckets = DashboardBuckets.from(visible, now);
     final firstRun = store.assignments.isEmpty;
     final day = _day;
+    final dayItems = day == null ? const <Assignment>[] : _itemsOn(day, visible);
 
-    return Scaffold(
+    // With a day picked, Back returns to the overview instead of leaving the app.
+    return PopScope(
+      canPop: day == null,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) setState(() => _day = null);
+      },
+      child: Scaffold(
       appBar: AppBar(
         toolbarHeight: 52,
         actions: [
@@ -119,6 +126,8 @@ class _DashboardViewState extends State<DashboardView> {
               SliverToBoxAdapter(
                 child: _TodayHeader(
                   now: now,
+                  day: day,
+                  dayItems: dayItems,
                   showStatus: !firstRun,
                   overdue: buckets.overdue.length,
                   dueToday: buckets.dueToday.length,
@@ -147,7 +156,7 @@ class _DashboardViewState extends State<DashboardView> {
               else if (visible.isEmpty)
                 const SliverFillRemaining(hasScrollBody: false, child: _CaughtUp())
               else if (day != null)
-                ..._daySection(context, day, visible, now)
+                ..._daySection(context, day, dayItems, now)
               else ...[
                 ..._section(context, 'Overdue', buckets.overdue, titleColor: colors.urgentText),
                 ..._section(context, 'Due today', buckets.dueToday, showWhenEmpty: true),
@@ -171,8 +180,13 @@ class _DashboardViewState extends State<DashboardView> {
               icon: const Icon(Icons.add_rounded),
               label: const Text('Add syllabus'),
             ),
+      ),
     );
   }
+
+  static List<Assignment> _itemsOn(DateTime day, List<Assignment> visible) =>
+      visible.where((a) => a.dueAt != null && DateUtils.isSameDay(a.dueAt, day)).toList()
+        ..sort(DashboardBuckets.compareByUrgency);
 
   /// A sliver group whose header stays pinned while its tiles scroll under it.
   List<Widget> _section(
@@ -200,11 +214,10 @@ class _DashboardViewState extends State<DashboardView> {
   }
 
   /// Everything due on the day picked in the week strip, done or not.
-  List<Widget> _daySection(BuildContext context, DateTime day, List<Assignment> visible, DateTime now) {
-    final items = visible.where((a) => a.dueAt != null && DateUtils.isSameDay(a.dueAt, day)).toList()
-      ..sort(DashboardBuckets.compareByUrgency);
+  List<Widget> _daySection(BuildContext context, DateTime day, List<Assignment> items, DateTime now) {
     final isToday = DateUtils.isSameDay(day, now);
-    final title = isToday ? 'Today' : DateFormat('EEEE, MMM d').format(day);
+    // The header above already names the day, so this one says what's listed.
+    final title = isToday ? 'Due today' : 'Due ${DateFormat('EEEE').format(day)}';
     return [
       SliverToBoxAdapter(
         child: _SectionHeader(
@@ -300,9 +313,12 @@ class _DashboardViewState extends State<DashboardView> {
 }
 
 /// The day as a printed planner header, with one plain sentence under it.
+/// Shows today, or the day picked in the week strip.
 class _TodayHeader extends StatelessWidget {
   const _TodayHeader({
     required this.now,
+    required this.day,
+    required this.dayItems,
     required this.showStatus,
     required this.overdue,
     required this.dueToday,
@@ -310,6 +326,12 @@ class _TodayHeader extends StatelessWidget {
   });
 
   final DateTime now;
+
+  /// Day picked in the week strip, or null for today's overview.
+  final DateTime? day;
+
+  /// Everything due on [day].
+  final List<Assignment> dayItems;
 
   /// False before any syllabus is added, when a count would mean nothing.
   final bool showStatus;
@@ -321,6 +343,8 @@ class _TodayHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
     final colors = context.colors;
+    final picked = day;
+    if (picked != null && !DateUtils.isSameDay(picked, now)) return _pickedDay(context, picked);
     final status = [
       if (dueToday > 0) '$dueToday due today' else if (overdue > 0) 'nothing due today' else 'Nothing due today',
       if (thisWeek > 0) '$thisWeek more this week',
@@ -347,6 +371,42 @@ class _TodayHeader extends StatelessWidget {
               ]),
               style: text.bodyLarge,
             ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _pickedDay(BuildContext context, DateTime picked) {
+    final text = Theme.of(context).textTheme;
+    final colors = context.colors;
+    final away = DateUtils.dateOnly(picked).difference(DateUtils.dateOnly(now)).inDays;
+    final relative = switch (away) {
+      1 => 'tomorrow',
+      -1 => 'yesterday',
+      > 1 => 'in $away days',
+      _ => '${-away} days ago',
+    };
+    final open = dayItems.where((a) => !a.completed).length;
+    final done = dayItems.length - open;
+    final status = [
+      if (open > 0) '$open due' else if (done == 0) 'Nothing due' else 'Nothing left',
+      if (done > 0) '$done done',
+    ].join(', ');
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 0, 20, 18),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            '${DateFormat('MMMM d').format(picked)}, $relative',
+            style: text.titleMedium?.copyWith(color: colors.textSecondary),
+          ),
+          Text(DateFormat('EEEE').format(picked).toUpperCase(), style: text.displayLarge),
+          if (showStatus) ...[
+            const SizedBox(height: 10),
+            Text('$status.', style: text.bodyLarge),
           ],
         ],
       ),

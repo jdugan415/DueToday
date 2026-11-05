@@ -1,5 +1,4 @@
 import 'package:file_picker/file_picker.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
@@ -137,13 +136,12 @@ class _PasteViewState extends State<PasteView> {
             icon: const Icon(Icons.content_paste),
             onPressed: _loading ? null : _pasteFromClipboard,
           ),
-          // Demo content for development builds only.
-          if (kDebugMode)
-            IconButton(
-              tooltip: 'Load sample schedule',
-              icon: const Icon(Icons.science_outlined),
-              onPressed: _loading ? null : () => _textController.text = sampleSchedule,
-            ),
+          // Lets someone without a syllabus at hand see what DueToday does.
+          IconButton(
+            tooltip: 'Load sample schedule',
+            icon: const Icon(Icons.science_outlined),
+            onPressed: _loading ? null : () => _textController.text = sampleSchedule,
+          ),
         ],
         bottom: PreferredSize(
           preferredSize: const Size.fromHeight(4),

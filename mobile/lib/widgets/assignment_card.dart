@@ -143,7 +143,7 @@ class _TileBody extends StatelessWidget {
               child: Checkbox(
                 value: assignment.completed,
                 side: BorderSide(color: ink, width: 1.8),
-                semanticLabel: 'Mark ${assignment.title} complete',
+                semanticLabel: assignment.completed ? 'Mark ${assignment.title} not done' : 'Mark ${assignment.title} complete',
                 onChanged: (_) {
                   if (!assignment.completed) {
                     HapticFeedback.mediumImpact();

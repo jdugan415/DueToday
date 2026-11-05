@@ -287,14 +287,36 @@ void main() {
     _usePhoneScreen(tester);
     await tester.pumpWidget(DueTodayApp(store: await seeded(), api: _offlineApi()));
 
+    expect(find.text('TUESDAY'), findsOneWidget);
+
     await tester.tap(find.bySemanticsLabel(RegExp('^Thursday, September 3')));
     await tester.pumpAndSettle();
-    expect(find.text('Thursday, Sep 3'), findsOneWidget);
+    // The big header follows the picked day, not today.
+    expect(find.text('THURSDAY'), findsOneWidget);
+    expect(find.text('TUESDAY'), findsNothing);
+    expect(find.text('September 3, in 2 days'), findsOneWidget);
+    expect(find.text('1 due.'), findsOneWidget);
+    expect(find.text('Due Thursday'), findsOneWidget);
     expect(find.text('Quiz 2'), findsOneWidget);
     expect(find.text('Lab 1'), findsNothing);
 
     await tester.tap(find.text('Show all'));
     await tester.pumpAndSettle();
+    expect(find.text('TUESDAY'), findsOneWidget);
+    expect(find.text('Lab 1'), findsOneWidget);
+  });
+
+  testWidgets('Back clears a picked day instead of leaving the app', (tester) async {
+    _usePhoneScreen(tester);
+    await tester.pumpWidget(DueTodayApp(store: await seeded(), api: _offlineApi()));
+
+    await tester.tap(find.bySemanticsLabel(RegExp('^Friday, September 4')));
+    await tester.pumpAndSettle();
+    expect(find.text('FRIDAY'), findsOneWidget);
+
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.text('TUESDAY'), findsOneWidget);
     expect(find.text('Lab 1'), findsOneWidget);
   });
 }
