@@ -206,7 +206,6 @@ class _TileBody extends StatelessWidget {
                       ),
                     ),
                     _CalendarButton(
-                      added: assignment.addedToCalendar,
                       enabled: assignment.dueAt != null,
                       ink: ink,
                       onTap: () => _addToCalendar(context),
@@ -240,11 +239,12 @@ class _TileBody extends StatelessWidget {
     } on PlatformException {
       launched = false;
     }
-    if (launched) {
-      await store.markAddedToCalendar(assignment.id);
-    } else {
-      messenger.showSnackBar(const SnackBar(content: Text('No calendar app found on this device.')));
-    }
+    if (!context.mounted) return;
+    messenger.showSnackBar(SnackBar(
+      content: Text(launched
+          ? 'Opened in calendar. Save the event there.'
+          : 'No calendar app found on this device.'),
+    ));
   }
 
   static String _trim(double value) => value == value.roundToDouble() ? value.toStringAsFixed(0) : value.toString();
@@ -282,12 +282,12 @@ class _UrgencyTag extends StatelessWidget {
   }
 }
 
-/// Small calendar icon at the end of a tile's date line. Shows a check once
-/// the deadline has been sent to the calendar; tapping again re-adds it.
+/// Small calendar icon at the end of a tile's date line. Opens the deadline
+/// in the calendar app; there is no "added" state because the app can't tell
+/// whether the user saved the event there.
 class _CalendarButton extends StatelessWidget {
-  const _CalendarButton({required this.added, required this.enabled, required this.ink, required this.onTap});
+  const _CalendarButton({required this.enabled, required this.ink, required this.onTap});
 
-  final bool added;
   final bool enabled;
   final Color ink;
   final VoidCallback onTap;
@@ -295,18 +295,13 @@ class _CalendarButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return IconButton(
-      tooltip: added ? 'In calendar. Tap to add again' : 'Add to calendar',
+      tooltip: 'Add to calendar',
       visualDensity: VisualDensity.compact,
       onPressed: onTap,
-      icon: AnimatedSwitcher(
-        duration: const Duration(milliseconds: 250),
-        transitionBuilder: (child, animation) => ScaleTransition(scale: animation, child: child),
-        child: Icon(
-          added ? Icons.event_available_rounded : Icons.calendar_today_outlined,
-          key: ValueKey(added),
-          size: 20,
-          color: enabled ? ink : ink.withValues(alpha: 0.4),
-        ),
+      icon: Icon(
+        Icons.calendar_today_outlined,
+        size: 20,
+        color: enabled ? ink : ink.withValues(alpha: 0.4),
       ),
     );
   }

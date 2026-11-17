@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
@@ -29,14 +31,52 @@ class DashboardView extends StatefulWidget {
   State<DashboardView> createState() => _DashboardViewState();
 }
 
-class _DashboardViewState extends State<DashboardView> {
+class _DashboardViewState extends State<DashboardView> with WidgetsBindingObserver {
   /// Selected course code, or null for all courses.
   String? _filter;
 
   /// Day picked in the week strip, or null for the full overview.
   DateTime? _day;
 
+  /// Rebuilds once a minute so countdowns ("Due in 4h") and the Overdue /
+  /// Due Today / This Week sections follow the clock, not just user actions.
+  Timer? _tick;
+
   static const Duration _fade = Duration(milliseconds: 250);
+  static const Duration _tickInterval = Duration(minutes: 1);
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _startTicking();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _tick?.cancel();
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      // Reopened after hours or overnight: catch up at once, then keep ticking.
+      setState(() {});
+      _startTicking();
+    } else if (state == AppLifecycleState.paused) {
+      _tick?.cancel();
+      _tick = null;
+    }
+  }
+
+  void _startTicking() {
+    _tick?.cancel();
+    _tick = Timer.periodic(_tickInterval, (_) {
+      if (mounted) setState(() {});
+    });
+  }
 
   void _openPaste() => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const PasteView()));
 
@@ -264,10 +304,7 @@ class _DashboardViewState extends State<DashboardView> {
     final now = store.now();
     final items = IcsService.eligible(visible, now);
     if (items.isEmpty) {
-      final allAdded = visible.any((a) => a.addedToCalendar && !a.completed && (a.dueAt?.isAfter(now) ?? false));
-      messenger.showSnackBar(SnackBar(
-        content: Text(allAdded ? 'Everything upcoming is already in your calendar.' : 'No upcoming deadlines to add.'),
-      ));
+      messenger.showSnackBar(const SnackBar(content: Text('No upcoming deadlines to add.')));
       return;
     }
 
@@ -278,7 +315,7 @@ class _DashboardViewState extends State<DashboardView> {
         title: Text('Add $count to your calendar?'),
         content: Text(
           'Upcoming assignments from ${course?.displayName ?? 'all courses'} go into one calendar file. '
-          'Pick your calendar app on the next screen, then confirm the import there.',
+          'Pick your calendar app and confirm the import there. If you already saved an event, importing it again may duplicate it.',
         ),
         actions: [
           TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
@@ -286,7 +323,7 @@ class _DashboardViewState extends State<DashboardView> {
         ],
       ),
     );
-    if (confirmed != true) return;
+    if (confirmed != true || !context.mounted) return;
 
     HapticFeedback.lightImpact();
     try {
@@ -294,12 +331,11 @@ class _DashboardViewState extends State<DashboardView> {
         items,
         calendarName: course == null ? 'DueToday' : 'DueToday · ${course.code}',
       );
-      if (result.status == ShareResultStatus.success) {
-        await store.markAllAddedToCalendar(items.map((a) => a.id));
-        messenger.showSnackBar(SnackBar(content: Text('Sent $count to your calendar app.')));
+      if (context.mounted && result.status == ShareResultStatus.success) {
+        messenger.showSnackBar(const SnackBar(content: Text('Shared calendar file. Confirm the import in your calendar app.')));
       }
     } on Exception catch (error) {
-      messenger.showSnackBar(SnackBar(content: Text("Couldn't open the calendar file: $error")));
+      if (context.mounted) messenger.showSnackBar(SnackBar(content: Text("Couldn't open the calendar file: $error")));
     }
   }
 

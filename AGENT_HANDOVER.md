@@ -45,14 +45,15 @@
 ### Zero-permission intent pattern
 The app never reads or writes the calendar itself. Tapping the calendar icon on an `AssignmentCard` calls `CalendarService.addAssignmentToDeviceCalendar`, which builds an `Event` titled `[COURSE] Title` (start = due time, end = +1 h) and hands it to the system's calendar app in a pre-filled "new event" screen. The user taps Save there. Because the OS-provided app does the writing, DueToday needs no runtime permission prompt and passes Play review with no sensitive-permission declaration.
 
-- `Add2Calendar.addEvent2Cal` returns `true` when the calendar app opened, not when the user saved. We mark `addedToCalendar = true` on launch; the icon changes to `event_available`.
+- `Add2Calendar.addEvent2Cal` returns `true` when the calendar app opened, not when the user saved. The app reports that the calendar opened and leaves the assignment eligible for export.
 - The manifest `<queries>` block for `android.intent.action.INSERT` + `vnd.android.cursor.item/event` is required on Android 11+ for package visibility. It is not a permission.
 - `tools:node="remove"` entries for the calendar permissions are a safety net in case a dependency ever merges them in.
 
 ### Offline-first state strategy
 - `AssignmentStore` (`lib/state/assignment_store.dart`, a `ChangeNotifier` exposed with `provider`) holds every `Assignment` and `Course`. Every mutation calls `_persist()`, which notifies listeners and writes JSON to SharedPreferences (`assignments_v1`, `courses_v1`).
 - The network is needed only to **parse** new text and to **share/import** class codes. Everything else (dashboard, completing, deleting, calendar export) works in airplane mode.
-- `addAll` upserts by `id`. Parser IDs are a stable hash of `course|title|date`, so re-parsing the same syllabus updates items instead of duplicating them.
+- `addAll` keeps saved assignments on ID matches and adds unseen IDs. Parser IDs are a stable hash of `course|title|date`, so re-parsing the same syllabus preserves local edits without duplicating matching items.
+- Class-code imports go through `importShared`, not `addAll`. It never overwrites a local item: an incoming task is skipped when its id is already on the phone (same code imported again) or when the same course already has an item with the same title (case- and whitespace-insensitive) on the same due day (the student parsed the syllabus too, or the sharer pressed "New code"). Skipped items keep their completed and calendar state. It returns how many were added, and the import snackbar reports both counts.
 - Storage keys are versioned (`_v1`). If you change the persisted shape incompatibly, bump to `_v2` and write a migration in `StorageService`. Don't silently break existing installs.
 
 ### Parser strategy (backend/app/parser.py)
@@ -80,6 +81,20 @@ Add a pytest case to `backend/test_parser.py` for every parser change or bug rep
 
 ### ✅ Implemented
 
+- **2026-11-12 code-review fixes (ECC Flutter/Dart review):**
+  1. *Shared courses keep date-only deadlines date-only.* `time_specified` is now sent in `POST /api/courses`, stored in a new `tasks.time_specified` column (Alembic `0002`, server default `true`), and returned by `GET /api/courses/{code}`. Before, every imported dated item showed the parser's fallback 11:59 PM as if the syllabus said so. Rows shared earlier, and older app versions that don't send the flag, default to `true`, which is the old behavior.
+  2. *Importing a class code no longer duplicates the student's own items.* See `importShared` in §1.
+  3. *Malformed server responses show an error instead of hanging.* `ApiService._decode` turns `TypeError`/`FormatException` from response parsing into `ApiException` (parse, PDF parse, share, import). Parse `warnings` are copied into a real list so a bad value fails up front, not during a later build. The import dialog clears its spinner in `finally`.
+  4. *The dashboard follows the clock.* `DashboardView` rebuilds once a minute and on app resume (`WidgetsBindingObserver`; the timer stops while paused), so countdowns, the Overdue/Due Today/This Week sections and the header date stay current.
+  **CI follow-up (same day):** CI's `channel: stable` picked up Flutter 3.50.0, which rejects AGP 9.1.0, so the release build failed. AGP is now 9.1.1 and the Gradle wrapper 9.5.0. CI still floats on `stable`, so a future Flutter release can break the build the same way; pin `flutter-version` in `build.yml` if that becomes a problem.
+  Validation: `flutter analyze` reports no issues and all 70 Flutter tests pass (12 new: `test/share_import_test.dart` and a clock/resume dashboard test in `widget_test.dart`). **Backend tests were not run locally** (pip is broken on the dev Mac's Homebrew Python and Docker was down). The new `test_share_round_trips_time_specified` and `test_migrations.py` check `0002`, so CI is the first run. No device test performed. Deploying `main` applies `0002` to Supabase automatically (`alembic upgrade head` on start). A local SQLite `backend/duetoday.db` made by `create_all` before this change lacks the column: delete it and it will be recreated.
+
+- **2026-11-10 parser accuracy pass:** audited schedule sections from five public university syllabi; source links, scope, and unresolved findings are in `backend/PARSER_ACCURACY.md`. Fixed tab-encoded PDF word spaces, day-first month dates, exam rows marked “no class,” numbered plural task groups, and exact exam dates superseding weekly windows. Window-derived dates now request review (confidence < 0.8). Added synthetic parser and generated-PDF regressions; no real source syllabi added. Wrapped cells, broader task vocabulary, policy false positives, and conflicting source dates still need work, so the original whole-document accuracy task remains open.
+  Validation: 124 backend tests and 58 Flutter tests pass; Flutter analysis reports no issues. No live deployment or physical-device test performed.
+
+- **2026-11-05 parsing retry:** PasteView keeps syllabus text and course code after API errors and displays a persistent error with Retry. Text retries use the current fields; PDF retries reuse selected bytes without reopening the picker. Input survives while the screen stays open, not app restarts. Request guards cover file picking, parsing, and navigation to Review to prevent duplicate requests/routes.
+  Validation: all 58 Flutter tests and 110 backend tests pass; Flutter analysis reports no issues. Regression tests cover failed text/PDF requests, preserved input, repeated retry taps, and a single Review route. No device test performed.
+
 - **2026-11-03 deadline review prompts:** StagingView explains missing dates, low-confidence deadlines, and assumed times with the original syllabus line. Students can confirm a deadline or explicitly leave it unset before saving. Review acknowledgments last for the import session and reset when date/time changes; confirmations do not rewrite parser confidence or time provenance. This uses existing parser metadata; class-weekday clarification and detecting every inferred year remain future work.
   Validation: 56 Flutter tests and 110 backend tests pass; Flutter analysis reports no issues. No physical-device check performed for these prompts.
 - **2026-11-02 privacy policy page (§7 B4):** `docs/privacy.md`, with `docs/index.md` and `docs/_config.yml`, is the Play-required privacy policy, published with GitHub Pages from `/docs` on `main`. Docs only: no code or dependency changes. **2026-11-03:** Pages is enabled (Settings → Pages → `main` `/docs`) and the policy is live at **https://jdugan415.github.io/DueToday/privacy**, with developer **DueToday Team** and contact **duetoday.app@gmail.com**. Remaining 🧑 step: paste that URL into Play Console → App content → Privacy policy once the app exists there (§7 C1).
@@ -97,25 +112,25 @@ Add a pytest case to `backend/test_parser.py` for every parser change or bug rep
 | `.ics` calendar feed | `backend/app/ics.py`, `main.py` | `GET /api/courses/{code}/calendar.ics`: RFC 5545, floating local times, escaped text, 75-octet line folding, stable UIDs, 6 h refresh hint. Undated tasks are skipped. |
 | Rate limiting | `backend/app/ratelimit.py` | In-memory sliding window per client IP → `429` + `Retry-After`. Defaults: parse 30/min, share 20/h, lookups (JSON + .ics) 60/min. Env-tunable. |
 | DB connector | `database.py` | `DATABASE_URL` → Postgres via psycopg 3 (Supabase-pooler-safe: `prepare_threshold=None`); fallback `sqlite:///./duetoday.db`. |
-| Migrations | `backend/alembic.ini`, `backend/migrations/` | Alembic baseline `0001` = current schema. The Docker image runs `alembic upgrade head` before starting. `create_all` runs only for SQLite. `test_migrations.py` fails if models and migrations drift. |
+| Migrations | `backend/alembic.ini`, `backend/migrations/` | Alembic baseline `0001`; `0002` adds `tasks.time_specified` (boolean, not null, server default true). The Docker image runs `alembic upgrade head` before starting. `create_all` runs only for SQLite. `test_migrations.py` fails if models and migrations drift. |
 | API tests | `backend/test_api.py`, `conftest.py` | In-memory SQLite via dependency override; rate limiters reset between tests. |
 | Docker | `backend/Dockerfile` | Python 3.12-slim, non-root, honours `$PORT`, trusts proxy headers so rate limits see real client IPs. |
 | Models | `mobile/lib/models/*.dart` | `Assignment`, `Course`, `ShareCode`, `DashboardBuckets` (Overdue / Due Today / This Week / Later / No Date / Completed). |
-| API client | `lib/services/api_service.dart` | 60 s timeout for free-tier cold starts; FastAPI `detail` surfaced as `ApiException.message`. Sends the device's date as `reference_date`. |
+| API client | `lib/services/api_service.dart` | 60 s timeout for free-tier cold starts; FastAPI `detail` surfaced as `ApiException.message`. Sends the device's date as `reference_date`. Response bodies that break the contract (missing field, wrong type, bad date) become an `ApiException` via `_decode`, so screens show their normal error and Retry. |
 | Calendar | `lib/services/calendar_service.dart` | Intent delegation as specified; `buildEvent` is unit-tested. |
 | Storage | `lib/services/storage_service.dart` | SharedPreferences JSON; corrupt cache → empty list + `debugPrint`. |
-| State | `lib/state/assignment_store.dart` | Upsert, update, remove, toggle complete, calendar flag, share code. Injectable clock for tests. |
+| State | `lib/state/assignment_store.dart` | Upsert, update, remove, toggle complete, calendar flag, share code, `importShared` (de-duplicating class-code import, see §1). Injectable clock for tests. |
 | PDF upload | `lib/views/paste_view.dart`, `lib/services/api_service.dart` | "Or upload syllabus PDF" card → system document picker (`file_picker` 13 / `android_file_picker` 2.1, Storage Access Framework, **no storage permission**) → `ApiService.parseSyllabusPdf` (multipart, 120 s timeout, 10 MB client-side check) → same review screen as pasted text. A `LinearProgressIndicator` plus a "Reading <file>…" status show during upload. `PasteView(pickPdf: …)` is injectable for tests. |
 | Past items on import | `lib/views/staging_view.dart` | Items already due when the review screen opens are **left out by default**, so a mid-semester import doesn't flood Overdue. A banner ("12 items are already past due") has a switch to include them; included ones are marked "Past due". The past set is fixed when the screen opens, so editing a date never makes an item vanish. Undated items always stay. If *everything* is past (an old syllabus), they're included by default. Tested in `test/staging_view_test.dart`. |
 | Screens | `lib/views/paste_view.dart`, `staging_view.dart`, `dashboard_view.dart`, `edit_assignment_view.dart` | Paste (clipboard button, sample schedule, PDF upload) → staging (edit title, date/time pickers, swipe to delete, review warnings, course code/name) → dashboard → edit screen (title, date/time/clear, priority, notes, delete with Undo, original syllabus line). |
-| Dashboard | `lib/views/dashboard_view.dart` | Course filter chips (shown with ≥ 2 courses; long-press or ⚙ opens course settings), export menu, share, import. Animated cross-fade on filter change. |
-| Widgets | `lib/widgets/assignment_card.dart`, `share_dialog.dart`, `course_sheet.dart` | Card: swipe right = complete/un-complete, swipe left = delete, both with Undo; tap = container-transform into the editor; checkbox; animated strike-through and calendar icon. Share dialog: generate/copy code **and** copy the `.ics` feed link. Course sheet: rename, pick badge color, delete course + its assignments. |
+| Dashboard | `lib/views/dashboard_view.dart` | Course filter chips (shown with ≥ 2 courses; long-press or ⚙ opens course settings), export menu, share, import. Animated cross-fade on filter change. Rebuilds every minute and on app resume so time-based labels and sections stay current. |
+| Widgets | `lib/widgets/assignment_card.dart`, `share_dialog.dart`, `course_sheet.dart` | Card: swipe right = complete/un-complete, swipe left = delete, both with Undo; tap = container-transform into the editor; checkbox; animated strike-through; calendar icon opens a pre-filled event in the calendar app (no "added" state, since the app can't see whether it was saved). Share dialog: generate/copy code **and** copy the `.ics` feed link. Course sheet: rename, pick badge color, delete course + its assignments. |
 | Export | `lib/services/export_service.dart` | Markdown checklist and Notion-ready CSV (RFC 4180) for all courses or the filtered one, sent through the Android share sheet via `share_plus` (private FileProvider in the cache dir, no storage permission). |
-| **Add all to calendar** | `lib/services/ics_service.dart`, `lib/views/dashboard_view.dart`, `lib/state/assignment_store.dart` | Dashboard app-bar button (`edit_calendar` icon, respects the course filter). Builds one RFC 5545 `.ics` with every **dated, open, upcoming** assignment not already added one by one (those have no UID link, so re-adding would duplicate), confirms the count in a dialog, then hands the file to the share sheet (`text/calendar`) so the user picks their calendar app; no new plugin, no permission. Same format as `backend/app/ics.py` (floating times, escaping, 75-octet folding, CRLF) with stable `UID:assignment-<id>@duetoday`. Items are flagged `addedToCalendar` only when the share sheet reports a chosen target. Tested in `test/ics_service_test.dart` and two dashboard widget tests. **Not yet verified on a device:** Samsung Calendar opens `.ics` files; the Google Calendar Android app may not import them from the share sheet (fallback: save to Drive/email and import at calendar.google.com). |
+| **Add all to calendar** | `lib/services/ics_service.dart`, `lib/views/dashboard_view.dart`, `lib/state/assignment_store.dart` | Dashboard app-bar button (`edit_calendar` icon, respects the course filter). Builds one RFC 5545 `.ics` with every **dated, open, upcoming** assignment, even after an earlier calendar handoff, confirms the count in a dialog, then hands the file to the share sheet (`text/calendar`) so the user picks their calendar app; no new plugin, no permission. Same format as `backend/app/ics.py` (floating times, escaping, 75-octet folding, CRLF) with stable `UID:assignment-<id>@duetoday`. The app reports a successful file handoff without assuming the calendar imported it. Legacy `addedToCalendar` values do not affect eligibility; users are warned that importing events they already saved may duplicate them. Tested in `test/ics_service_test.dart` and two dashboard widget tests. **Not yet verified on a device:** Samsung Calendar opens `.ics` files; the Google Calendar Android app may not import them from the share sheet (fallback: save to Drive/email and import at calendar.google.com). |
 | **Design system** | `lib/theme/app_theme.dart` | **Paper planner** (redesigned 2026-11-03 on `ui/planner-redesign`): black ink on near-white paper (light bg `#FBFBF9`, ink `#000`, secondary text `#5C5C57`; dark bg `#000`, ink `#FFF`). No indigo and no shadows anywhere: primary buttons, selected chips, and the FAB are solid `ink` pills. **Each course is a solid pastel tile** (`courseColors`: blue, mint, pink, butter, sky, lime, peach, sand) with black text in both themes (dimmed 16% in dark mode); `courseTile(index, brightness)` returns fill/ink/dot. Tiles have no border or shadow. Tags on tiles use the fixed `onTileUrgent` red (overdue) or black (due within 24 h). Semantic colors live in the `AppColors` ThemeExtension; read them with `context.colors`, never hard-code hex in widgets. Status fills (`urgent`/`warning`/`success`/`today`) are for dots and tints; **text uses the `*Text` variants**, all 4.5:1 or better on the page and every tile. Destructive FilledButtons use `destructiveButtonStyle(context)`. Screens wrap content in `ContentWidth` (max 640 px). The Review screen is a flat checklist split by rules, not cards. **Fonts** (both bundled in `assets/fonts`, OFL licenses registered in `main.dart`): Big Shoulders Display 700–900 for display/headline styles (the day name, section titles, screen headings) and Instrument Sans 400–700 for everything else. `google_fonts` was evaluated and dropped: runtime fetching breaks offline-first. The dashboard's **week strip** shows 14 days with course-colored dots; tapping a day filters the list to it. UI copy is sentence case and the add flow is called "Add syllabus" everywhere. Course colors come from a stable FNV hash of the course code (`courseColorIndexFor`); users can recolor them. |
 | Countdown labels | `lib/models/due_label.dart` | "Due in 4h" / "Due in 20m" (< 24 h, rose), "Tomorrow", weekday, "Nov 12", "Overdue 2d", with urgency levels that drive the card's left accent strip and badge color. Unit-tested in `test/due_label_test.dart`. |
 | Haptics | card, share sheet, import | `HapticFeedback.lightImpact` (calendar, copy), `mediumImpact` (complete). These use the view's haptic feedback, so **no VIBRATE permission** is needed; verified in the merged manifest. |
-| Android | `mobile/android/**` | Kotlin DSL Gradle matching the Flutter 3.47 template (AGP 9.1.0, Kotlin 2.4.0, Gradle 9.3.1, Java 17 bytecode), `minSdk 26`, `targetSdk ≥ 34`, cleartext HTTP only to `10.0.2.2`/`localhost`, adaptive vector launcher icon, key.properties-based release signing with debug fallback. |
+| Android | `mobile/android/**` | Kotlin DSL Gradle (AGP 9.1.1, Kotlin 2.4.0, Gradle 9.5.0, Java 17 bytecode; Flutter 3.50 requires AGP ≥ 9.1.1 and warns below Gradle 9.5), `minSdk 26`, `targetSdk ≥ 34`, cleartext HTTP only to `10.0.2.2`/`localhost`, adaptive vector launcher icon, key.properties-based release signing with debug fallback. |
 | CI | `.github/workflows/build.yml` | Backend pytest; Flutter pub get → analyze → test → `appbundle` → merged-manifest permission audit → upload `.aab` artifact. |
 | Flutter tests | `mobile/test/*.dart` | Model JSON, buckets, share codes, calendar event, API client (MockClient), export golden strings, PDF upload (`pdf_upload_test.dart`: multipart body, errors, size limit, upload → review, cancel, scanned message), and 8 dashboard widget tests (empty state, completing, swipe complete/delete + Undo, editor save, course filter, course sheet rename/delete, navigation). |
 
@@ -241,6 +256,7 @@ Request:
       "title": "Midterm Exam",
       "task_type": "midterm",
       "due_datetime": "2026-09-28T23:59:00",
+      "time_specified": true,
       "weight_percent": 20,
       "points": null,
       "priority": "high",
@@ -253,7 +269,7 @@ Request:
 | --- | --- | --- | --- |
 | `course_code` | string 1–20 | yes | Normalized to upper case, single spaces. |
 | `course_name` | string ≤ 120 \| null | no | |
-| `tasks[]` | ≤ 500 items | no | `title` (1–200) required; `task_type` default `other`; `due_datetime` naive ISO or null; `weight_percent` 0–100; `points` ≥ 0; `priority` default `medium`; `notes` ≤ 2000. |
+| `tasks[]` | ≤ 500 items | no | `title` (1–200) required; `task_type` default `other`; `due_datetime` naive ISO or null; `time_specified` bool, default `true` (send `false` when the time is the parser's fallback); `weight_percent` 0–100; `points` ≥ 0; `priority` default `medium`; `notes` ≤ 2000. |
 
 Response `201`:
 ```json
@@ -268,6 +284,7 @@ Response `201`:
       "title": "Midterm Exam",
       "task_type": "midterm",
       "due_datetime": "2026-09-28T23:59:00",
+      "time_specified": true,
       "weight_percent": 20.0,
       "points": null,
       "priority": "high",
@@ -284,7 +301,7 @@ Response `201`:
 - `404 {"detail": "No course found for code H4PSD"}`
 - `422 {"detail": "Share codes are 5 letters/digits"}` for malformed codes.
 
-The app turns imported tasks into local assignments with id `shared-<CODE>-<task id>`, so re-importing the same code updates instead of duplicating.
+The app turns imported tasks into local assignments with id `shared-<CODE>-<task id>` and adds them with `AssignmentStore.importShared`. Re-importing a code, importing a re-shared code, or importing a course the student already parsed skips the items already on the phone instead of duplicating or overwriting them. A missing `time_specified` (courses shared before 2026-11-12) is read as `true`.
 
 ### `GET /api/courses/{code}/calendar.ics`: subscribable calendar feed
 - `200`, `Content-Type: text/calendar; charset=utf-8`, CRLF line endings. Same 404/422 rules as above.
@@ -334,7 +351,7 @@ docker run -p 8000:8000 -e DATABASE_URL="postgresql://..." duetoday-api
 ```
 
 ### Mobile (Flutter stable ≥ 3.47; JDK 17–25; Android SDK 35)
-Android Studio users: Flutter uses Android Studio's bundled JDK (Java 25 in recent releases). Gradle 9.3.1 supports it, so don't downgrade the Gradle wrapper below 9.1, or the build fails with a Java/Gradle incompatibility error. `mobile/pubspec.lock` is committed, so run `flutter pub get` rather than `flutter pub upgrade` unless you mean to bump dependencies.
+Android Studio users: Flutter uses Android Studio's bundled JDK (Java 25 in recent releases). Gradle 9.5.0 supports it, so don't downgrade the Gradle wrapper below 9.1, or the build fails with a Java/Gradle incompatibility error. `mobile/pubspec.lock` is committed, so run `flutter pub get` rather than `flutter pub upgrade` unless you mean to bump dependencies.
 
 ```bash
 cd mobile
