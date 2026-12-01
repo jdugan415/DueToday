@@ -51,6 +51,9 @@ class _PasteViewState extends State<PasteView> {
 
   bool get _loading => _busy != null || _picking;
 
+  /// Smallest height the syllabus box shrinks to before the page scrolls.
+  static const double _minSyllabusBoxHeight = 160;
+
   @override
   void dispose() {
     _textController.dispose();
@@ -162,66 +165,80 @@ class _PasteViewState extends State<PasteView> {
       ),
       body: SafeArea(
         child: ContentWidth(
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                TextField(
-                  controller: _codeController,
-                  enabled: !_loading,
-                  textCapitalization: TextCapitalization.characters,
-                  decoration: const InputDecoration(
-                    labelText: 'Course code (optional)',
-                    hintText: 'Detected automatically, e.g. CSC 4330',
-                  ),
-                ),
-                const SizedBox(height: 12),
-                _PdfUploadCard(busy: _busy, onChoose: _loading ? null : _uploadPdf),
-                const SizedBox(height: 12),
-                if (_error != null) ...[
-                  Card(
-                    child: Padding(
-                      padding: const EdgeInsets.all(12),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(_error!, style: Theme.of(context).textTheme.bodyMedium),
-                          const SizedBox(height: 4),
-                          const Text('Your syllabus and course code are still here.'),
-                          TextButton.icon(
-                            onPressed: _loading ? null : _retry,
-                            icon: const Icon(Icons.refresh),
-                            label: const Text('Retry'),
-                          ),
-                        ],
+          // The syllabus box fills the screen on a normal phone. On a small
+          // screen, with large system text, or with the keyboard up, the page
+          // scrolls and the box keeps a usable minimum height instead of
+          // overflowing.
+          child: CustomScrollView(
+            slivers: [
+              SliverFillRemaining(
+                hasScrollBody: false,
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      TextField(
+                        controller: _codeController,
+                        enabled: !_loading,
+                        textCapitalization: TextCapitalization.characters,
+                        decoration: const InputDecoration(
+                          labelText: 'Course code (optional)',
+                          hintText: 'Detected automatically, e.g. CSC 4330',
+                        ),
                       ),
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                ],
-                Expanded(
-                  child: TextField(
-                    controller: _textController,
-                    enabled: !_loading,
-                    expands: true,
-                    maxLines: null,
-                    textAlignVertical: TextAlignVertical.top,
-                    keyboardType: TextInputType.multiline,
-                    decoration: const InputDecoration(
-                      labelText: 'Syllabus schedule',
-                      hintText: 'Paste the course schedule or the whole syllabus here…',
-                      alignLabelWithHint: true,
-                    ),
+                      const SizedBox(height: 12),
+                      _PdfUploadCard(busy: _busy, onChoose: _loading ? null : _uploadPdf),
+                      const SizedBox(height: 12),
+                      if (_error != null) ...[
+                        Card(
+                          child: Padding(
+                            padding: const EdgeInsets.all(12),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(_error!, style: Theme.of(context).textTheme.bodyMedium),
+                                const SizedBox(height: 4),
+                                const Text('Your syllabus and course code are still here.'),
+                                TextButton.icon(
+                                  onPressed: _loading ? null : _retry,
+                                  icon: const Icon(Icons.refresh),
+                                  label: const Text('Retry'),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                      ],
+                      Expanded(
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(minHeight: _minSyllabusBoxHeight),
+                          child: TextField(
+                            controller: _textController,
+                            enabled: !_loading,
+                            expands: true,
+                            maxLines: null,
+                            textAlignVertical: TextAlignVertical.top,
+                            keyboardType: TextInputType.multiline,
+                            decoration: const InputDecoration(
+                              labelText: 'Syllabus schedule',
+                              hintText: 'Paste the course schedule or the whole syllabus here…',
+                              alignLabelWithHint: true,
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      FilledButton(
+                        onPressed: _loading ? null : _parseText,
+                        child: const Text('Find assignments'),
+                      ),
+                    ],
                   ),
                 ),
-                const SizedBox(height: 12),
-                FilledButton(
-                  onPressed: _loading ? null : _parseText,
-                  child: const Text('Find assignments'),
-                ),
-              ],
-            ),
+              ),
+            ],
           ),
         ),
       ),

@@ -360,4 +360,58 @@ void main() {
     expect(find.text('TUESDAY'), findsOneWidget);
     expect(find.text('Lab 1'), findsOneWidget);
   });
+
+  testWidgets('swiping a tile in the picked-day view completes it and back', (tester) async {
+    _usePhoneScreen(tester);
+    final store = await seeded();
+    await tester.pumpWidget(DueTodayApp(store: store, api: _offlineApi()));
+
+    await tester.tap(find.bySemanticsLabel(RegExp('^Thursday, September 3')));
+    await tester.pumpAndSettle();
+
+    // A finished item stays in the day list, so the swipe must not leave a
+    // dismissed tile in the tree.
+    await tester.fling(find.text('Quiz 2'), const Offset(600, 0), 2000);
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(store.assignments.firstWhere((a) => a.id == 'a2').completed, isTrue);
+    expect(find.text('Quiz 2'), findsOneWidget);
+    expect(find.text('Nothing left, 1 done.'), findsOneWidget);
+
+    await tester.fling(find.text('Quiz 2'), const Offset(600, 0), 2000);
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(store.assignments.firstWhere((a) => a.id == 'a2').completed, isFalse);
+  });
+
+  testWidgets('add syllabus screen scrolls instead of overflowing on a small phone', (tester) async {
+    // iPhone SE-sized screen with large system text.
+    tester.view.physicalSize = const Size(360 * 3, 640 * 3);
+    tester.view.devicePixelRatio = 3;
+    tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+    addTearDown(tester.view.reset);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await tester.pumpWidget(DueTodayApp(store: await seeded(), api: _offlineApi()));
+
+    await tester.tap(find.text('Add syllabus'));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+
+    // The button sits below the fold; the page scrolls to reach it.
+    await tester.ensureVisible(find.text('Find assignments'));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(tester.getRect(find.text('Find assignments')).bottom, lessThanOrEqualTo(640));
+    expect(tester.getSize(find.widgetWithText(TextField, 'Syllabus schedule')).height, greaterThanOrEqualTo(160));
+  });
+
+  testWidgets('syllabus box still fills a normal phone screen', (tester) async {
+    _usePhoneScreen(tester);
+    await tester.pumpWidget(DueTodayApp(store: await seeded(), api: _offlineApi()));
+
+    await tester.tap(find.text('Add syllabus'));
+    await tester.pumpAndSettle();
+    expect(tester.getSize(find.widgetWithText(TextField, 'Syllabus schedule')).height, greaterThan(400));
+    expect(find.text('Find assignments'), findsOneWidget);
+  });
 }

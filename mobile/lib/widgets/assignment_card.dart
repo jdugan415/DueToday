@@ -55,9 +55,19 @@ class AssignmentCard extends StatelessWidget {
         icon: Icons.delete_outline_rounded,
         label: 'Delete',
       ),
-      onDismissed: (direction) {
+      // Completing never dismisses the tile: in the picked-day view a finished
+      // item stays in the same list, and a dismissed Dismissible must leave the
+      // tree. Toggle on confirm and let the tile slide back (or move to its new
+      // section). Delete really removes the item, so it dismisses as usual.
+      confirmDismiss: (direction) async {
+        if (direction != DismissDirection.startToEnd) return true;
         store.markSwipeHintSeen();
-        direction == DismissDirection.startToEnd ? _toggleWithUndo(context, store) : _deleteWithUndo(context, store);
+        _toggleWithUndo(context, store);
+        return false;
+      },
+      onDismissed: (_) {
+        store.markSwipeHintSeen();
+        _deleteWithUndo(context, store);
       },
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
