@@ -22,6 +22,17 @@ class AssignmentStore extends ChangeNotifier {
   List<Assignment> get assignments => List.unmodifiable(_assignments);
   List<Course> get courses => List.unmodifiable(_courses.values);
 
+  /// The dashboard's swipe hint shows until the user swipes a card once.
+  bool get showSwipeHint => !_swipeHintSeen;
+  bool _swipeHintSeen = false;
+
+  Future<void> markSwipeHintSeen() async {
+    if (_swipeHintSeen) return;
+    _swipeHintSeen = true;
+    notifyListeners();
+    await _storage.saveSwipeHintSeen();
+  }
+
   DateTime now() => _clock();
 
   Course? courseFor(String code) => _courses[code];
@@ -36,6 +47,7 @@ class AssignmentStore extends ChangeNotifier {
     _courses
       ..clear()
       ..addEntries(_storage.loadCourses().map((c) => MapEntry(c.code, c)));
+    _swipeHintSeen = _storage.loadSwipeHintSeen();
     notifyListeners();
   }
 

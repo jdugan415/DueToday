@@ -28,20 +28,27 @@ dev_dependencies:
 flutter:
   uses-material-design: true
   assets:
-    - assets/fonts/OFL.txt
-  # Plus Jakarta Sans (SIL OFL 1.1), the static instances Google Fonts serves.
-  # Bundled as a regular family so every FontWeight maps to a real file and
-  # the app never fetches fonts at runtime.
+    - assets/fonts/OFL-InstrumentSans.txt
+    - assets/fonts/OFL-BigShouldersDisplay.txt
+  # Instrument Sans (text) and Big Shoulders Display (headings), both SIL OFL
+  # 1.1, the static instances Google Fonts serves. Bundled as regular families
+  # so every FontWeight maps to a real file and nothing is fetched at runtime.
   fonts:
-    - family: PlusJakartaSans
+    - family: InstrumentSans
       fonts:
-        - asset: assets/fonts/PlusJakartaSans-Regular.ttf
+        - asset: assets/fonts/InstrumentSans-Regular.ttf
           weight: 400
-        - asset: assets/fonts/PlusJakartaSans-Medium.ttf
+        - asset: assets/fonts/InstrumentSans-Medium.ttf
           weight: 500
-        - asset: assets/fonts/PlusJakartaSans-SemiBold.ttf
+        - asset: assets/fonts/InstrumentSans-SemiBold.ttf
           weight: 600
-        - asset: assets/fonts/PlusJakartaSans-Bold.ttf
+        - asset: assets/fonts/InstrumentSans-Bold.ttf
           weight: 700
-        - asset: assets/fonts/PlusJakartaSans-ExtraBold.ttf
+    - family: BigShouldersDisplay
+      fonts:
+        - asset: assets/fonts/BigShouldersDisplay-Bold.ttf
+          weight: 700
+        - asset: assets/fonts/BigShouldersDisplay-ExtraBold.ttf
           weight: 800
+        - asset: assets/fonts/BigShouldersDisplay-Black.ttf
+          weight: 900

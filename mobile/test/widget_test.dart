@@ -31,17 +31,17 @@ void _usePhoneScreen(WidgetTester tester) {
 void main() {
   final now = DateTime(2026, 9, 1, 9); // Tuesday 9 AM
 
-  testWidgets('first launch shows the hero header and the caught-up state', (tester) async {
+  testWidgets('first launch shows the day and asks for a syllabus', (tester) async {
     _usePhoneScreen(tester);
     await tester.pumpWidget(DueTodayApp(store: await _store(now), api: _offlineApi()));
 
-    expect(find.text('TUESDAY, SEP 1'), findsOneWidget);
-    expect(find.text('My Deadlines'), findsOneWidget);
-    expect(find.text('0 Due Today'), findsOneWidget);
-    expect(find.text('All caught up!'), findsOneWidget);
-    expect(find.text('No upcoming deadlines on your radar'), findsOneWidget);
-    expect(find.text('Add Course'), findsOneWidget);
-    expect(find.text('Parse Syllabus'), findsOneWidget);
+    expect(find.text('TUESDAY'), findsOneWidget);
+    expect(find.text('September 1'), findsOneWidget);
+    expect(find.text('Nothing due today.'), findsNothing); // no counts before a syllabus
+    expect(find.text('Add your first syllabus'), findsOneWidget);
+    // One call to action: the first-run button, with no FAB beside it.
+    expect(find.text('Add syllabus'), findsOneWidget);
+    expect(find.byType(FloatingActionButton), findsNothing);
   });
 
   testWidgets('lists saved assignments under Due Today and completes them', (tester) async {
@@ -61,13 +61,13 @@ void main() {
 
     await tester.pumpWidget(DueTodayApp(store: store, api: _offlineApi()));
 
-    expect(find.text('1 Due Today'), findsOneWidget); // summary pill
-    expect(find.text('Due Today'), findsOneWidget); // sticky section header
+    expect(find.text('1 due today.'), findsOneWidget); // header status line
+    expect(find.text('Due today'), findsOneWidget); // sticky section header
     expect(find.text('Lab 1'), findsOneWidget);
     expect(find.text('Due in 14h'), findsOneWidget);
     expect(find.text('Tue, Sep 1 · 11:59 PM  ·  15% of grade'), findsOneWidget);
     expect(find.byIcon(Icons.flag_rounded), findsOneWidget); // high priority
-    expect(find.text('Add to Calendar'), findsOneWidget);
+    expect(find.byTooltip('Add to calendar'), findsOneWidget);
 
     await tester.tap(find.byType(Checkbox));
     await tester.pumpAndSettle();
@@ -88,12 +88,11 @@ void main() {
     return store;
   }
 
-  testWidgets('summary pills and countdown badges reflect urgency', (tester) async {
+  testWidgets('status line and countdown badges reflect urgency', (tester) async {
     _usePhoneScreen(tester);
     await tester.pumpWidget(DueTodayApp(store: await seeded(), api: _offlineApi()));
 
-    expect(find.text('1 Due Today'), findsOneWidget);
-    expect(find.text('2 This Week'), findsOneWidget);
+    expect(find.text('1 due today, 2 more this week.'), findsOneWidget);
     expect(find.text('Due in 14h'), findsOneWidget); // Lab 1, tonight
     expect(find.text('Thursday'), findsOneWidget); // Quiz 2
     expect(find.text('Friday'), findsOneWidget); // Problem Set 1
@@ -108,6 +107,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(store.assignments.firstWhere((a) => a.id == 'a1').completed, isTrue);
     expect(find.text('Completed "Lab 1"'), findsOneWidget);
+    expect(store.showSwipeHint, isFalse); // the tip goes away after the first swipe
 
     await tester.tap(find.text('Undo'));
     await tester.pumpAndSettle();
@@ -189,13 +189,13 @@ void main() {
     expect(store.assignments.any((a) => a.courseCode == 'MATH 2057'), isFalse);
   });
 
-  testWidgets('Parse Syllabus opens the paste screen', (tester) async {
+  testWidgets('Add syllabus opens the paste screen', (tester) async {
     _usePhoneScreen(tester);
     await tester.pumpWidget(DueTodayApp(store: await _store(now), api: _offlineApi()));
-    await tester.tap(find.text('Parse Syllabus'));
+    await tester.tap(find.text('Add syllabus'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Parse Schedule'), findsOneWidget);
+    expect(find.text('Find assignments'), findsOneWidget);
     expect(find.byType(TextField), findsNWidgets(2));
   });
 
@@ -207,7 +207,7 @@ void main() {
 
     final scaffold = tester.widget<Scaffold>(find.byType(Scaffold).first);
     expect(Theme.of(tester.element(find.byWidget(scaffold))).brightness, Brightness.dark);
-    expect(find.text('My Deadlines'), findsOneWidget);
+    expect(find.text('TUESDAY'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -249,7 +249,7 @@ void main() {
     addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
     await tester.pumpWidget(DueTodayApp(store: store, api: _offlineApi()));
 
-    await tester.tap(find.text('Add to Calendar').first);
+    await tester.tap(find.byTooltip('Add to calendar').first);
     await tester.pumpAndSettle();
     expect(find.text('Opened in calendar. Save the event there.'), findsOneWidget);
     expect(store.assignments.first.addedToCalendar, isFalse);
@@ -282,6 +282,136 @@ void main() {
     clock = DateTime(2026, 9, 2, 8);
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
     await tester.pump();
-    expect(find.text('WEDNESDAY, SEP 2'), findsOneWidget);
+    expect(find.text('WEDNESDAY'), findsOneWidget);
+    expect(find.text('September 2'), findsOneWidget);
+  });
+
+  testWidgets('import, share, and export live in the overflow menu', (tester) async {
+    _usePhoneScreen(tester);
+    await tester.pumpWidget(DueTodayApp(store: await seeded(), api: _offlineApi()));
+
+    expect(find.byTooltip('Import class code'), findsNothing);
+    await tester.tap(find.byTooltip('More'));
+    await tester.pumpAndSettle();
+    expect(find.text('Import class code'), findsOneWidget);
+    expect(find.text('Share a course'), findsOneWidget);
+    expect(find.text('Export as Markdown'), findsOneWidget);
+    expect(find.text('Export as Notion CSV'), findsOneWidget);
+  });
+
+  testWidgets('editing with All selected asks which course', (tester) async {
+    _usePhoneScreen(tester);
+    await tester.pumpWidget(DueTodayApp(store: await seeded(), api: _offlineApi()));
+
+    // The button sits at the end of the horizontally scrolling chip row.
+    await tester.ensureVisible(find.byTooltip('Edit a course'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Edit a course'));
+    await tester.pumpAndSettle();
+    expect(find.text('Edit which course?'), findsOneWidget);
+
+    await tester.tap(find.text('MATH 2057').last);
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(TextField, 'Course name'), findsOneWidget);
+  });
+
+  testWidgets('content stays a readable width on a tablet', (tester) async {
+    tester.view.physicalSize = const Size(2560, 1600);
+    tester.view.devicePixelRatio = 2;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(DueTodayApp(store: await seeded(), api: _offlineApi()));
+
+    expect(tester.getSize(find.byType(CustomScrollView)).width, lessThanOrEqualTo(640));
+  });
+
+  testWidgets('week strip narrows the list to one day and back', (tester) async {
+    _usePhoneScreen(tester);
+    await tester.pumpWidget(DueTodayApp(store: await seeded(), api: _offlineApi()));
+
+    expect(find.text('TUESDAY'), findsOneWidget);
+
+    await tester.tap(find.bySemanticsLabel(RegExp('^Thursday, September 3')));
+    await tester.pumpAndSettle();
+    // The big header follows the picked day, not today.
+    expect(find.text('THURSDAY'), findsOneWidget);
+    expect(find.text('TUESDAY'), findsNothing);
+    expect(find.text('September 3, in 2 days'), findsOneWidget);
+    expect(find.text('1 due.'), findsOneWidget);
+    expect(find.text('Due Thursday'), findsOneWidget);
+    expect(find.text('Quiz 2'), findsOneWidget);
+    expect(find.text('Lab 1'), findsNothing);
+
+    await tester.tap(find.text('Show all'));
+    await tester.pumpAndSettle();
+    expect(find.text('TUESDAY'), findsOneWidget);
+    expect(find.text('Lab 1'), findsOneWidget);
+  });
+
+  testWidgets('Back clears a picked day instead of leaving the app', (tester) async {
+    _usePhoneScreen(tester);
+    await tester.pumpWidget(DueTodayApp(store: await seeded(), api: _offlineApi()));
+
+    await tester.tap(find.bySemanticsLabel(RegExp('^Friday, September 4')));
+    await tester.pumpAndSettle();
+    expect(find.text('FRIDAY'), findsOneWidget);
+
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.text('TUESDAY'), findsOneWidget);
+    expect(find.text('Lab 1'), findsOneWidget);
+  });
+
+  testWidgets('swiping a tile in the picked-day view completes it and back', (tester) async {
+    _usePhoneScreen(tester);
+    final store = await seeded();
+    await tester.pumpWidget(DueTodayApp(store: store, api: _offlineApi()));
+
+    await tester.tap(find.bySemanticsLabel(RegExp('^Thursday, September 3')));
+    await tester.pumpAndSettle();
+
+    // A finished item stays in the day list, so the swipe must not leave a
+    // dismissed tile in the tree.
+    await tester.fling(find.text('Quiz 2'), const Offset(600, 0), 2000);
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(store.assignments.firstWhere((a) => a.id == 'a2').completed, isTrue);
+    expect(find.text('Quiz 2'), findsOneWidget);
+    expect(find.text('Nothing left, 1 done.'), findsOneWidget);
+
+    await tester.fling(find.text('Quiz 2'), const Offset(600, 0), 2000);
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(store.assignments.firstWhere((a) => a.id == 'a2').completed, isFalse);
+  });
+
+  testWidgets('add syllabus screen scrolls instead of overflowing on a small phone', (tester) async {
+    // iPhone SE-sized screen with large system text.
+    tester.view.physicalSize = const Size(360 * 3, 640 * 3);
+    tester.view.devicePixelRatio = 3;
+    tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+    addTearDown(tester.view.reset);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await tester.pumpWidget(DueTodayApp(store: await seeded(), api: _offlineApi()));
+
+    await tester.tap(find.text('Add syllabus'));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+
+    // The button sits below the fold; the page scrolls to reach it.
+    await tester.ensureVisible(find.text('Find assignments'));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(tester.getRect(find.text('Find assignments')).bottom, lessThanOrEqualTo(640));
+    expect(tester.getSize(find.widgetWithText(TextField, 'Syllabus schedule')).height, greaterThanOrEqualTo(160));
+  });
+
+  testWidgets('syllabus box still fills a normal phone screen', (tester) async {
+    _usePhoneScreen(tester);
+    await tester.pumpWidget(DueTodayApp(store: await seeded(), api: _offlineApi()));
+
+    await tester.tap(find.text('Add syllabus'));
+    await tester.pumpAndSettle();
+    expect(tester.getSize(find.widgetWithText(TextField, 'Syllabus schedule')).height, greaterThan(400));
+    expect(find.text('Find assignments'), findsOneWidget);
   });
 }

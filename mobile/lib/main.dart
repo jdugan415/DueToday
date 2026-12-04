@@ -11,11 +11,15 @@ import 'views/dashboard_view.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  // Plus Jakarta Sans is bundled (see pubspec.yaml); its OFL license must
-  // ship with the app and appear in the licenses page.
+  // The fonts are bundled (see pubspec.yaml); their OFL licenses must ship
+  // with the app and appear in the licenses page.
   LicenseRegistry.addLicense(() async* {
-    final license = await rootBundle.loadString('assets/fonts/OFL.txt');
-    yield LicenseEntryWithLineBreaks(['Plus Jakarta Sans'], license);
+    for (final (name, file) in [
+      ('Instrument Sans', 'OFL-InstrumentSans.txt'),
+      ('Big Shoulders Display', 'OFL-BigShouldersDisplay.txt'),
+    ]) {
+      yield LicenseEntryWithLineBreaks([name], await rootBundle.loadString('assets/fonts/$file'));
+    }
   });
 
   final store = AssignmentStore(await StorageService.create());

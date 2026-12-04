@@ -166,7 +166,7 @@ class _ShareSheetState extends State<_ShareSheet> {
                             _copied ? '✓ Copied to clipboard!' : 'Tap to copy',
                             key: ValueKey(_copied),
                             style: theme.textTheme.labelMedium?.copyWith(
-                              color: _copied ? colors.success : colors.textSecondary,
+                              color: _copied ? colors.successText : colors.textSecondary,
                             ),
                           ),
                         ),
@@ -181,7 +181,7 @@ class _ShareSheetState extends State<_ShareSheet> {
                 icon: _exporting
                     ? const SizedBox.square(dimension: 16, child: CircularProgressIndicator(strokeWidth: 2))
                     : const Icon(Icons.event_note_rounded),
-                label: const Text('Export as .ics Calendar File'),
+                label: const Text('Export as .ics calendar file'),
               ),
               const SizedBox(height: 4),
               Row(

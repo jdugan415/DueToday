@@ -4,6 +4,35 @@ import 'package:provider/provider.dart';
 import '../models/course.dart';
 import '../state/assignment_store.dart';
 import '../theme/app_theme.dart';
+import 'assignment_card.dart';
+
+/// Asks which course an action applies to. Skips the sheet when there is
+/// only one course; returns null if the user backs out.
+Future<Course?> pickCourse(BuildContext context, List<Course> courses, {required String title}) async {
+  if (courses.length == 1) return courses.first;
+  return showModalBottomSheet<Course>(
+    context: context,
+    builder: (context) => SafeArea(
+      child: ListView(
+        shrinkWrap: true,
+        padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+            child: Text(title, style: Theme.of(context).textTheme.titleLarge),
+          ),
+          for (final c in courses)
+            ListTile(
+              leading: CoursePill(code: c.code, colorIndex: c.colorIndex),
+              title: Text(c.name ?? ''),
+              trailing: const Icon(Icons.chevron_right_rounded),
+              onTap: () => Navigator.pop(context, c),
+            ),
+        ],
+      ),
+    ),
+  );
+}
 
 /// Bottom sheet to rename a course, change its badge color, or delete it.
 Future<void> showCourseSheet(BuildContext context, Course course) => showModalBottomSheet<void>(
@@ -53,7 +82,11 @@ class _CourseSheetState extends State<_CourseSheet> {
             'from this phone. Events already added to your calendar are not affected.'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
-          FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Delete')),
+          FilledButton(
+            style: destructiveButtonStyle(context),
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Delete'),
+          ),
         ],
       ),
     );
@@ -98,14 +131,14 @@ class _CourseSheetState extends State<_CourseSheet> {
                       width: 40,
                       height: 40,
                       decoration: BoxDecoration(
-                        color: courseColors[i],
+                        color: courseTile(i, theme.brightness).fill,
                         shape: BoxShape.circle,
                         border: Border.all(
                           color: i == _colorIndex ? theme.colorScheme.onSurface : Colors.transparent,
                           width: 3,
                         ),
                       ),
-                      child: i == _colorIndex ? const Icon(Icons.check, color: Colors.white) : null,
+                      child: i == _colorIndex ? Icon(Icons.check, color: courseTile(i, theme.brightness).ink) : null,
                     ),
                   ),
                 ),

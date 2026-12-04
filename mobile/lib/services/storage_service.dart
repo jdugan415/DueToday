@@ -14,6 +14,7 @@ class StorageService {
 
   static const String assignmentsKey = 'assignments_v1';
   static const String coursesKey = 'courses_v1';
+  static const String swipeHintSeenKey = 'swipe_hint_seen_v1';
 
   final SharedPreferences _prefs;
 
@@ -29,6 +30,10 @@ class StorageService {
 
   Future<void> saveCourses(List<Course> items) =>
       _prefs.setString(coursesKey, jsonEncode(items.map((c) => c.toJson()).toList()));
+
+  bool loadSwipeHintSeen() => _prefs.getBool(swipeHintSeenKey) ?? false;
+
+  Future<void> saveSwipeHintSeen() => _prefs.setBool(swipeHintSeenKey, true);
 
   List<T> _decodeList<T>(String key, T Function(Map<String, dynamic>) fromJson) {
     final raw = _prefs.getString(key);

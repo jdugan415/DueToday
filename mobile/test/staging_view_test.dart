@@ -42,7 +42,7 @@ void main() {
     await tester.tap(find.text('Keep without deadline'));
     await tester.pumpAndSettle();
     expect(find.textContaining('Saving without a deadline'), findsOneWidget);
-    await tester.tap(find.text('Confirm & Add All (1)'));
+    await tester.tap(find.text('Add 1 assignment'));
     await tester.pumpAndSettle();
     expect(store.assignments.single.dueAt, isNull);
   });
@@ -56,7 +56,7 @@ void main() {
     await tester.tap(find.text('Confirm deadline'));
     await tester.pumpAndSettle();
     expect(find.text('Deadline reviewed'), findsOneWidget);
-    await tester.tap(find.text('Confirm & Add All (1)'));
+    await tester.tap(find.text('Add 1 assignment'));
     await tester.pumpAndSettle();
     expect(store.assignments.single.dueAt, due);
     expect(store.assignments.single.timeSpecified, isFalse);
@@ -78,7 +78,7 @@ void main() {
     await tester.tap(find.text('Leave deadline unset'));
     await tester.pumpAndSettle();
     expect(find.text('Set date'), findsOneWidget);
-    await tester.tap(find.text('Confirm & Add All (1)'));
+    await tester.tap(find.text('Add 1 assignment'));
     await tester.pumpAndSettle();
     expect(store.assignments.single.dueAt, isNull);
   });
@@ -97,13 +97,13 @@ void main() {
     final (app, store) = await _staging(semester);
     await tester.pumpWidget(app);
 
-    expect(find.text('3 Assignments Detected'), findsOneWidget);
+    expect(find.text('3 assignments found'), findsOneWidget);
     expect(find.text('3 items are already past due'), findsOneWidget);
     expect(find.text('Quiz 1'), findsNothing);
     expect(find.text('Quiz 4'), findsOneWidget);
     expect(find.text('Group Project'), findsOneWidget); // undated items always stay
 
-    await tester.tap(find.text('Confirm & Add All (3)'));
+    await tester.tap(find.text('Add 3 assignments'));
     await tester.pumpAndSettle();
     expect(store.assignments.map((a) => a.title), unorderedEquals(['Quiz 4', 'Final Examination', 'Group Project']));
   });
@@ -115,12 +115,12 @@ void main() {
 
     await tester.tap(find.byType(Switch));
     await tester.pumpAndSettle();
-    expect(find.text('6 Assignments Detected'), findsOneWidget);
+    expect(find.text('6 assignments found'), findsOneWidget);
     expect(find.text('They will be saved and show up as Overdue.'), findsOneWidget);
     expect(find.text('Quiz 1'), findsOneWidget);
-    expect(find.text('PAST DUE'), findsNWidgets(3));
+    expect(find.text('Past due'), findsNWidgets(3));
 
-    await tester.tap(find.text('Confirm & Add All (6)'));
+    await tester.tap(find.text('Add 6 assignments'));
     await tester.pumpAndSettle();
     expect(store.assignments, hasLength(6));
   });
@@ -130,7 +130,7 @@ void main() {
     final (app, _) = await _staging([_item('Lab 5', DateTime(2026, 10, 27, 23, 59))]);
     await tester.pumpWidget(app);
     expect(find.textContaining('past due'), findsNothing);
-    expect(find.text('1 Assignment Detected'), findsOneWidget);
+    expect(find.text('1 assignment found'), findsOneWidget);
   });
 
   testWidgets('an all-past syllabus is included by default', (tester) async {
@@ -140,7 +140,7 @@ void main() {
       _item('Midterm Exam', DateTime(2026, 10, 15)),
     ]);
     await tester.pumpWidget(app);
-    expect(find.text('2 Assignments Detected'), findsOneWidget);
+    expect(find.text('2 assignments found'), findsOneWidget);
     expect(find.text('2 items are already past due'), findsOneWidget);
     final toggle = tester.widget<SwitchListTile>(find.byType(SwitchListTile));
     expect(toggle.value, isTrue);

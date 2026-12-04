@@ -75,7 +75,7 @@ void main() {
     expect(find.text('Share CSC 3380'), findsOneWidget);
     expect(find.text('K7Q2M'), findsOneWidget);
     expect(find.text('Tap to copy'), findsOneWidget);
-    expect(find.text('Export as .ics Calendar File'), findsOneWidget);
+    expect(find.text('Export as .ics calendar file'), findsOneWidget);
     expect(requests.single.url.path, '/api/courses');
     expect(store.courseFor('CSC 3380')!.shareCode, 'K7Q2M');
 

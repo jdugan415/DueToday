@@ -66,7 +66,7 @@ void main() {
     await tester.pumpWidget(await _app(api: api, pick: () async => null));
     await tester.enterText(find.byType(TextField).at(0), 'CSC 4330');
     await tester.enterText(find.byType(TextField).at(1), 'Nov 12 Homework 1');
-    await tester.tap(find.text('Parse Schedule'));
+    await tester.tap(find.text('Find assignments'));
     await tester.pumpAndSettle();
     expect(find.text('Your syllabus and course code are still here.'), findsOneWidget);
     expect(tester.widget<TextField>(find.byType(TextField).at(1)).controller!.text, 'Nov 12 Homework 1');
@@ -80,7 +80,7 @@ void main() {
       expect(body['raw_text'], 'Nov 12 Homework 1');
       expect(body['course_code'], 'CSC 4330');
     }
-    expect(tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Parse Schedule')).onPressed, isNull);
+    expect(tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Find assignments')).onPressed, isNull);
     retryResponse.complete(http.Response(jsonEncode(_parseResponse()), 200));
     await tester.pumpAndSettle();
     expect(find.byType(StagingView), findsOneWidget);
@@ -104,7 +104,7 @@ void main() {
       picks++;
       return (name: 'schedule.pdf', bytes: _fakePdf);
     }));
-    await tester.tap(find.text('Choose File'));
+    await tester.tap(find.text('Choose file'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Retry'));
     await tester.pumpAndSettle();
@@ -181,8 +181,8 @@ void main() {
       ));
       expect(find.text('Or upload syllabus PDF'), findsOneWidget);
       expect(find.text('Supports .pdf files up to 10MB'), findsOneWidget);
-      expect(find.byIcon(Icons.picture_as_pdf_rounded), findsOneWidget);
-      expect(find.text('Choose File'), findsOneWidget);
+      expect(find.byIcon(Icons.picture_as_pdf_outlined), findsOneWidget);
+      expect(find.text('Choose file'), findsOneWidget);
     });
 
     testWidgets('uploads the picked PDF and opens the review screen', (tester) async {
@@ -195,14 +195,14 @@ void main() {
       );
       await tester.pumpWidget(await _app(api: api, pick: () async => (name: 'CSC4330.pdf', bytes: _fakePdf)));
 
-      await tester.tap(find.text('Choose File'));
+      await tester.tap(find.text('Choose file'));
       await tester.pump();
       expect(find.byType(LinearProgressIndicator), findsOneWidget);
       expect(find.text('Reading CSC4330.pdf…'), findsOneWidget);
 
       await tester.pump(const Duration(milliseconds: 60));
       await tester.pumpAndSettle();
-      expect(find.text('1 Assignment Detected'), findsOneWidget);
+      expect(find.text('1 assignment found'), findsOneWidget);
       expect(find.text('Midterm Exam'), findsOneWidget);
     });
 
@@ -216,7 +216,7 @@ void main() {
         }),
       );
       await tester.pumpWidget(await _app(api: api, pick: () async => null));
-      await tester.tap(find.text('Choose File'));
+      await tester.tap(find.text('Choose file'));
       await tester.pumpAndSettle();
       expect(requests, 0);
       expect(find.byType(LinearProgressIndicator), findsNothing);
@@ -231,11 +231,11 @@ void main() {
             )),
       );
       await tester.pumpWidget(await _app(api: api, pick: () async => (name: 'scan.pdf', bytes: _fakePdf)));
-      await tester.tap(find.text('Choose File'));
+      await tester.tap(find.text('Choose file'));
       await tester.pumpAndSettle();
 
       expect(find.text(_scannedMessage), findsOneWidget);
-      expect(find.text('Choose File'), findsOneWidget); // still on the paste screen
+      expect(find.text('Choose file'), findsOneWidget); // still on the paste screen
       expect(find.byType(LinearProgressIndicator), findsNothing);
     });
   });
