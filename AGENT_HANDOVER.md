@@ -320,8 +320,8 @@ The app turns imported tasks into local assignments with id `shared-<CODE>-<task
 ### Backend (Python 3.12 recommended; 3.14 also works)
 ```bash
 cd backend
-python3 -m venv .venv              # or python3.12 / python3.14 explicitly
-source .venv/bin/activate          # Windows PowerShell: .venv\Scripts\Activate.ps1
+python3 -m venv .venv              # Windows: py -3 -m venv .venv; or name a version (python3.12 / py -3.12)
+source .venv/bin/activate          # Windows PowerShell: .venv\Scripts\Activate.ps1 (cmd: .venv\Scripts\activate.bat)
 python -m pip install -r requirements.txt
 python -m uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
 # → http://localhost:8000/docs
@@ -329,6 +329,7 @@ python -m pytest -q                # parser + API tests
 ```
 - Activate the venv in every new terminal (Android Studio's included). Without it, `pip` and `uvicorn` are "not found".
 - Use `python -m pip` / `python -m uvicorn` so packages land in the same interpreter the venv runs. If `python -m uvicorn` says "No module named uvicorn" after activating, the venv is mixed (e.g. `python` is 3.12 but the packages went to 3.14): delete `.venv` and recreate it.
+- Ubuntu/Debian: `python3 -m venv` needs `sudo apt install python3-venv` first. Windows: if PowerShell blocks `Activate.ps1`, run `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` once. Windows PowerShell 5 has no `&&`, so give commands one per line.
 - If `python -m venv` fails at `ensurepip`, that Python install is broken (seen with Homebrew `python@3.12` on macOS 26: `pyexpat` "Symbol not found"). Use another version (`python3.14`) or `brew reinstall python@3.12`.
 Optional environment variables:
 | Var | Default | Purpose |
@@ -369,7 +370,7 @@ flutter run --dart-define=API_BASE_URL=https://<your-api>.onrender.com
 flutter build appbundle --release             # → build/app/outputs/bundle/release/app-release.aab
 ```
 - **The default `http://10.0.2.2:8000` only works on the Android emulator.** On any other target, pass `API_BASE_URL`. Otherwise parse and PDF upload spin until the timeout (2 min for PDFs) and look like they hang forever.
-- **Physical phone + local backend:** `adb reverse tcp:8000 tcp:8000`, then `flutter run --dart-define=API_BASE_URL=http://localhost:8000`.
+- **Physical phone + local backend:** `adb reverse tcp:8000 tcp:8000`, then `flutter run --dart-define=API_BASE_URL=http://localhost:8000`. `adb` lives in the SDK's `platform-tools` (`~/Library/Android/sdk`, `~/Android/Sdk`, or `%LOCALAPPDATA%\Android\Sdk`); add it to PATH if it's not found.
 - **Browser (Flutter web server) + local backend:** `mobile/web/` is git-ignored, so generate it once with `flutter create --platforms=web .`. Then delete the template files it adds (`README.md`, `.gitignore`, `.metadata`, `*.iml`) and revert `analysis_options.yaml`. Run `flutter run -d web-server --web-port 8080 --dart-define=API_BASE_URL=http://localhost:8000` and open `http://localhost:8080`. The backend's default `ALLOWED_ORIGINS=*` already allows it. "Add to calendar" (`add_2_calendar`) has no web implementation. Every web build adds `web/**` to `analysis_options.yaml`, so don't commit that line by accident.
 - Cleartext HTTP is allowed only for `10.0.2.2`, `localhost` and `127.0.0.1` (`res/xml/network_security_config.xml`). Deployed backends must use HTTPS.
 - The Gradle wrapper scripts (`gradlew`, wrapper jar) are git-ignored; the Flutter tool generates them on first build.
